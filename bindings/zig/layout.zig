@@ -115,3 +115,12 @@ test "wide grapheme keeps two host cells even with only one scalar origin" {
     try std.testing.expectEqual(1, try run.map(2));
     try std.testing.expectEqualSlices(u32, &.{ 0, 0, 0, 2 }, run.columns[0..4]);
 }
+
+test "runtime fit keeps a shared transform for the whole raster group" {
+    var fit: c.khmer_fit_t = undefined;
+    try std.testing.expectEqual(c.KHMER_OK, c.khmer_fit_v1(-2, -4, 22, 36, 18, 30, 8, &fit));
+    try std.testing.expectEqual(@as(f32, 0.75), fit.sx);
+    try std.testing.expectEqual(@as(f32, 0.75), fit.sy);
+    try std.testing.expectEqual(@as(f32, 1.5), fit.dx);
+    try std.testing.expectEqual(@as(f32, 3), fit.dy);
+}

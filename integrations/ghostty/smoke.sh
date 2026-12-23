@@ -16,7 +16,7 @@ for mode in baseline off on fail; do
     echo "Testing $mode"
     app=$patched
     export KHMER_POC=1 KHMER_POC_TRACE=1
-    unset KHMER_POC_FAIL
+    unset KHMER_POC_FAIL KHMER_MAPPING_ONLY
     case "$mode" in
         baseline) app=$base; unset KHMER_POC KHMER_POC_TRACE ;;
         off) KHMER_POC=0 ;;

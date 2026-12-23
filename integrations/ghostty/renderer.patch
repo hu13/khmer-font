@@ -27,7 +27,7 @@ index 689e1dde9..6b3dcc43b 100644
          .source = .{ .file = b.path("src/os/locale.c") },
          .target = target,
 diff --git a/src/font/shaper/run.zig b/src/font/shaper/run.zig
-index fb12036c4..bbed9c203 100644
+index fb12036c4..3f13c04b3 100644
 --- a/src/font/shaper/run.zig
 +++ b/src/font/shaper/run.zig
 @@ -6,6 +6,7 @@ const shape = @import("../shape.zig");
@@ -38,17 +38,26 @@ index fb12036c4..bbed9c203 100644
 
  /// A single text run. A text run is only valid for one Shaper instance and
  /// until the next run is created. A text run never goes across multiple
-@@ -86,6 +87,9 @@ pub const RunIterator = struct {
+@@ -22,6 +23,7 @@ pub const TextRun = struct {
+     /// cluster positions. This allows identical runs in different positions
+     /// to share the same cache entry, improving cache efficiency.
+     hash: u64,
++    khmer_fit: bool = false,
+
+     /// The offset in the row where this run started. This is added to the
+     /// X position of the final shaped cells to get the absolute position
+@@ -86,6 +88,10 @@ pub const RunIterator = struct {
 
          // Initialize our hash for this run.
          var hasher = Hasher.init(0);
 +        var pending: KhmerRun = .{};
 +        var pending_end: u32 = 0;
 +        var bypass = false;
++        var mapped = false;
 
          // Let's get our style that we'll expect for the run.
          const style: terminal.Style = if (cells[self.i].hasStyling()) styles[self.i] else .{};
-@@ -267,6 +271,32 @@ pub const RunIterator = struct {
+@@ -267,6 +273,34 @@ pub const RunIterator = struct {
              // If our fonts are not equal, then we're done with our run.
              if (font_info.idx != current_font) break;
 
@@ -76,25 +85,37 @@ index fb12036c4..bbed9c203 100644
 +                // Never split an oversized cluster. Replay the original columns.
 +                bypass = true;
 +            }
-+            if (pending.count > 0) try self.flushKhmer(&hasher, &pending, pending_end, bypass);
++            if (pending.count > 0) {
++                if (try self.flushKhmer(&hasher, &pending, pending_end, bypass)) mapped = true else bypass = true;
++            }
 +
              // If we're a fallback character, add that and continue; we
              // don't want to add the entire grapheme.
              if (font_info.fallback) |cp| {
-@@ -295,6 +325,8 @@ pub const RunIterator = struct {
+@@ -295,6 +329,10 @@ pub const RunIterator = struct {
              }
          }
 
-+        if (pending.count > 0) try self.flushKhmer(&hasher, &pending, pending_end, bypass);
++        if (pending.count > 0) {
++            if (try self.flushKhmer(&hasher, &pending, pending_end, bypass)) mapped = true else bypass = true;
++        }
 +
          // Finalize our buffer
          self.hooks.finalize();
 
-@@ -316,6 +348,25 @@ pub const RunIterator = struct {
+@@ -309,6 +347,7 @@ pub const RunIterator = struct {
+
+         return .{
+             .hash = hasher.final(),
++            .khmer_fit = mapped and !bypass and std.posix.system.getenv("KHMER_MAPPING_ONLY") == null,
+             .offset = @intCast(self.i),
+             .cells = @intCast(j - self.i),
+             .grid = self.opts.grid,
+@@ -316,6 +355,26 @@ pub const RunIterator = struct {
          };
      }
 
-+    fn flushKhmer(self: *RunIterator, hasher: anytype, run: *KhmerRun, end: u32, bypass: bool) !void {
++    fn flushKhmer(self: *RunIterator, hasher: anytype, run: *KhmerRun, end: u32, bypass: bool) !bool {
 +        const count = run.count;
 +        const trace = std.posix.system.getenv("KHMER_POC_TRACE") != null and
 +            std.mem.eql(u21, run.points[0..count], &.{ 0x1780, 0x17D2, 0x179A });
@@ -111,8 +132,144 @@ index fb12036c4..bbed9c203 100644
 +            groups, end, run.columns[0..count],
 +        });
 +        run.count = 0;
++        return groups > 0;
 +    }
 +
      fn addCodepoint(self: *RunIterator, hasher: anytype, cp: u32, cluster: u32) !void {
          autoHash(hasher, cp);
          autoHash(hasher, cluster);
+diff --git a/src/renderer/generic.zig b/src/renderer/generic.zig
+index 8b44ba1af..b3cdf10c5 100644
+--- a/src/renderer/generic.zig
++++ b/src/renderer/generic.zig
+@@ -3333,6 +3333,8 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                     // be present in more than one shaper run. If that assumption is
+                     // violated, this logic breaks.
+
++                    const first_quad = self.cells.fg_rows[y + 1].items.len;
++                    var complete = true;
+                     while (shaper_cells_i < shaped_cells.len and
+                         run.offset + shaped_cells[shaper_cells_i].x == x) : ({
+                         shaper_cells_i += 1;
+@@ -3347,12 +3349,24 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                             fg,
+                             alpha,
+                         ) catch |err| {
++                            complete = false;
+                             log.warn(
+                                 "error adding glyph to cell, will be invalid x={} y={}, err={}",
+                                 .{ x, y, err },
+                             );
+                         };
+                     }
++                    if (run.khmer_fit and complete and cell.codepoint() >= 0x1780 and cell.codepoint() <= 0x17ff) {
++                        const quads = self.cells.fg_rows[y + 1].items[first_quad..];
++                        // CoreText may emit several cells of ink at one origin.
++                        // Stop at the next shaped origin, or at the run boundary.
++                        const end = if (shaper_cells_i < shaped_cells.len)
++                            shaped_cells[shaper_cells_i].x
++                        else
++                            run.cells;
++                        const start = x - run.offset;
++                        if (end > start) self.fitKhmer(quads, @intCast(end - start));
++                    }
+                 }
+
+                 // Finally, draw a strikethrough if necessary.
+@@ -3473,6 +3487,39 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+             });
+         }
+
++        // Transform only newly emitted quads. Cached glyphs and the grid stay immutable.
++        fn fitKhmer(self: *Self, quads: []shaderpkg.CellText, columns: u32) void {
++            const c = @import("khmer-c");
++            if (quads.len == 0 or columns == 0) return;
++            var left: i32 = std.math.maxInt(i32);
++            var right: i32 = std.math.minInt(i32);
++            var bottom: i32 = std.math.maxInt(i32);
++            var top: i32 = std.math.minInt(i32);
++            for (quads) |q| {
++                if (q.atlas != .grayscale or q.glyph_size[0] > 32767 or q.glyph_size[1] > 32767) return;
++                left = @min(left, q.bearings[0]);
++                right = @max(right, @as(i32, q.bearings[0]) + @as(i32, @intCast(q.glyph_size[0])));
++                top = @max(top, q.bearings[1]);
++                bottom = @min(bottom, @as(i32, q.bearings[1]) - @as(i32, @intCast(q.glyph_size[1])));
++            }
++            const m = self.grid_metrics;
++            if (m.cell_width > 32767 / columns or m.cell_height > 32767 or m.cell_baseline > m.cell_height) return;
++            var fit: c.khmer_fit_t = undefined;
++            if (c.khmer_fit_v1(left, bottom, right, top, @intCast(columns * m.cell_width), @intCast(m.cell_height), @intCast(m.cell_baseline), &fit) != c.KHMER_OK) return;
++            // Avoid crushing narrow cells or moving ink into a large gap.
++            if (fit.sy < 0.6) return;
++            if (fit.sx < 0.75 or @abs(fit.dx) > @as(f32, @floatFromInt(m.cell_width)) * 0.5) {
++                fit.sx = 1;
++                fit.dx = 0;
++            }
++            for (quads) |*q| {
++                q.bearings[0] = @intFromFloat(@round(@as(f32, @floatFromInt(q.bearings[0])) * fit.sx + fit.dx));
++                q.bearings[1] = @intFromFloat(@round(@as(f32, @floatFromInt(q.bearings[1])) * fit.sy + fit.dy));
++                q.fit_x = @intFromFloat(@round(255 * fit.sx));
++                q.fit_y = @intFromFloat(@round(255 * fit.sy));
++            }
++        }
++
+         // Add a glyph to the specified cell.
+         fn addGlyph(
+             self: *Self,
+diff --git a/src/renderer/metal/shaders.zig b/src/renderer/metal/shaders.zig
+index b14068f96..e281d58a5 100644
+--- a/src/renderer/metal/shaders.zig
++++ b/src/renderer/metal/shaders.zig
+@@ -277,6 +277,10 @@ pub const CellText = extern struct {
+         _padding: u6 = 0,
+     } align(1) = .{},
+
++    // Use the two existing padding bytes for per-axis draw scale.
++    fit_x: u8 = 255,
++    fit_y: u8 = 255,
++
+     pub const Atlas = enum(u8) {
+         grayscale = 0,
+         color = 1,
+diff --git a/src/renderer/shaders/shaders.metal b/src/renderer/shaders/shaders.metal
+index 48624afbf..cb8aa52f6 100644
+--- a/src/renderer/shaders/shaders.metal
++++ b/src/renderer/shaders/shaders.metal
+@@ -543,6 +543,8 @@ struct CellTextVertexIn {
+
+   // Misc properties of the glyph.
+   uint8_t bools [[attribute(6)]];
++  uint8_t fit_x [[attribute(7)]];
++  uint8_t fit_y [[attribute(8)]];
+ };
+
+ struct CellTextVertexOut {
+@@ -550,6 +552,7 @@ struct CellTextVertexOut {
+   uint8_t atlas [[flat]];
+   float4 color [[flat]];
+   float4 bg_color [[flat]];
++  uint8_t fitted [[flat]];
+   float2 tex_coord;
+ };
+
+@@ -609,7 +612,8 @@ vertex CellTextVertexOut cell_text_vertex(
+   // the y offset. The X bearing is the distance from the left of the cell
+   // to the left of the glyph, so it works as the x offset directly.
+
+-  float2 size = float2(in.glyph_size);
++  out.fitted = in.fit_x != 255 || in.fit_y != 255;
++  float2 size = float2(in.glyph_size) * (float2(in.fit_x, in.fit_y) / 255.0f);
+   float2 offset = float2(in.bearings);
+
+   offset.y = uniforms.cell_size.y - offset.y;
+@@ -705,7 +709,9 @@ fragment float4 cell_text_fragment(
+       }
+
+       // Fetch our alpha mask for this pixel.
+-      float a = textureGrayscale.sample(textureSampler, in.tex_coord).r;
++      constexpr sampler smoothSampler(coord::pixel, address::clamp_to_edge, filter::linear);
++      float a = in.fitted ? textureGrayscale.sample(smoothSampler, in.tex_coord).r
++                          : textureGrayscale.sample(textureSampler, in.tex_coord).r;
+
+       // Linear blending weight correction corrects the alpha value to
+       // produce blending results which match gamma-incorrect blending.

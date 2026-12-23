@@ -90,7 +90,19 @@ static void check_errors(void) {
     assert(n == 0 && memcmp(&dst, &sentinel, sizeof(dst)) == 0);
 }
 
+static void check_fit(void) {
+    khmer_fit_t fit;
+    assert(khmer_fit_v1(-4, -8, 36, 52, 20, 30, 8, &fit) == KHMER_OK);
+    assert(fit.sx == 0.5f && fit.sy == 0.5f && fit.dx == 2 && fit.dy == 4);
+    const khmer_fit_t saved = fit;
+    assert(khmer_fit_v1(0, 0, 0, 10, 20, 30, 8, &fit) == KHMER_INVALID_ARGUMENT);
+    assert(khmer_fit_v1(0, 0, 10, 10, 20, 30, 31, &fit) == KHMER_INVALID_ARGUMENT);
+    assert(memcmp(&saved, &fit, sizeof(fit)) == 0);
+    assert(khmer_fit_v1(0, 0, 10, 10, 20, 30, 8, NULL) == KHMER_INVALID_ARGUMENT);
+}
+
 int main(void) {
+    check_fit();
     size_t n = SIZE_MAX;
     const uint32_t start = 12;
     assert(khmer_layout_v1(NULL, 0, &start, 1, NULL, 0, &n) == KHMER_OK);

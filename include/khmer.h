@@ -43,6 +43,13 @@ int32_t khmer_layout_v1(const uint8_t *text, size_t text_len,
                         const uint32_t *offsets, size_t offset_count,
                         khmer_cluster_t *dst, size_t capacity, size_t *required);
 
+/* One rasterized group in device pixels. Both axes start at the lower
+ * left of its host span. Apply x*sx+dx and y*sy+dy to every quad corner.
+ * The atlas and host columns stay unchanged. Invalid input leaves out intact. */
+typedef struct { float sx, sy, dx, dy; } khmer_fit_t;
+int32_t khmer_fit_v1(int32_t left, int32_t bottom, int32_t right, int32_t top,
+                     int32_t width, int32_t height, int32_t baseline, khmer_fit_t *out);
+
 #ifdef __cplusplus
 }
 #endif

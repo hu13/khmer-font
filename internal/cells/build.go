@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"sync"
 
+	"khmer-font/engine"
 	"khmer-font/internal/khmer"
 
 	"github.com/go-text/typesetting/font"
@@ -196,29 +197,22 @@ func (s *shaper) fit(text string, cols int, size float64) []contour {
 	for _, b := range boxes {
 		right = math.Max(right, b.x1)
 	}
-	room := float64(cols * cell)
-	// Wide enough to fill the columns, but never so wide that letters look stretched.
-	sx := math.Min(room/(right-left), size*1.36)
-	slack := (room - (right-left)*sx) / float64(len(blocks))
 	low, high := 0.0, 0.0
 	for _, b := range boxes {
 		low, high = math.Min(low, b.y0), math.Max(high, b.y1)
 	}
-	up, down := size, size
-	if high*up > top-raise {
-		up = (top - raise) / high
-	}
-	if low*down < bottom-raise {
-		down = (bottom - raise) / low
+	placement, ok := engine.Fit(engine.Bounds{Left: left, Right: right, Bottom: low, Top: high}, engine.Frame{
+		Width: float64(cols * cell), Bottom: bottom, Top: top, Baseline: raise,
+		MaxX: size * 1.36, MaxY: size,
+	}, len(blocks))
+	if !ok {
+		return nil
 	}
 	var out []contour
 	for i, b := range blocks {
-		dx := slack/2 + float64(i)*slack - left*sx
+		dx := placement.OffsetX(i)
 		out = append(out, transform(b, func(p point) point {
-			if p.y > 0 {
-				return point{p.x*sx + dx, p.y*up + raise}
-			}
-			return point{p.x*sx + dx, p.y*down + raise}
+			return point{p.x*placement.ScaleX + dx, placement.Y(p.y)}
 		})...)
 	}
 	return out

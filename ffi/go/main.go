@@ -72,3 +72,19 @@ func khmer_layout_v1(text *C.khmer_input_byte, textLen C.size_t,
 }
 
 func main() {}
+
+//export khmer_fit_v1
+func khmer_fit_v1(left, bottom, right, top, width, height, baseline C.int32_t, out *C.khmer_fit_t) C.int32_t {
+	if out == nil {
+		return C.KHMER_INVALID_ARGUMENT
+	}
+	base := float64(baseline)
+	b := engine.Bounds{Left: float64(left), Bottom: float64(bottom) - base, Right: float64(right), Top: float64(top) - base}
+	f := engine.Frame{Width: float64(width), Top: float64(height), Baseline: base, MaxX: 1, MaxY: 1, RigidY: true}
+	p, ok := engine.Fit(b, f, 1)
+	if !ok {
+		return C.KHMER_INVALID_ARGUMENT
+	}
+	*out = C.khmer_fit_t{sx: C.float(p.ScaleX), sy: C.float(p.Above), dx: C.float(p.OffsetX(0)), dy: C.float(p.Baseline - base*p.Above)}
+	return C.KHMER_OK
+}
