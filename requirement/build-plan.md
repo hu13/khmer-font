@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Requirements](requirements.md) · [Library design](architecture.md)
 
-Each phase should produce a reviewable change on the fork. The commands for future Rust, C and Zig targets apply once those targets exist.
+Each phase should produce a reviewable change on the fork. The commands below describe planned targets. No embedding benchmarks have been run yet.
 
 ## 1. Establish a reference
 
@@ -22,25 +22,52 @@ Each phase should produce a reviewable change on the fork. The commands for futu
 
 **Exit when** the experiment shows where information is lost and demonstrates correct positioning of the following character. If the host loses input before shaping, resolve that first.
 
-## 3. Extract the Rust library
+## 3. Build the Go prototype
 
-- [ ] Create the Cargo workspace and `khmer-core` with the [mapping contract](architecture.md#proposed-rust-contract). Keep host types and platform font dependencies outside the core.
-- [ ] Run the shared cases with `cargo test -p khmer-core`. Add randomized tests for UTF-8 boundaries, monotonic spans, repeated offsets, invalid lengths and very long combining sequences.
-- [ ] Replace prototype logic in Warp with a local Cargo dependency. Reuse scratch buffers. Invalidate affected runs after edits, style changes, resizing and font changes.
-- [ ] Compare native results with the reference captures and confirm disabling the feature restores baseline behavior.
+- [ ] Implement the [Go contract](architecture.md#proposed-go-contract) in `engine/`. Share segmentation rules with the CLI while keeping the generated font table, screen model and PTY out of the archive.
+- [ ] Run shared fixtures and fuzz invalid UTF-8, offset arrays, buffer lengths and long combining sequences. Verify concurrent calls with `go test -race ./engine`.
+- [ ] Add a cgo main package in `ffi/go/` with an empty main and an exported `khmer_layout_v1`. Build a static archive for the host platform. Check its generated header against the public header.
+- [ ] Test sizing, short buffers, invalid input and repeated calls from C. Link the archive into Warp through a Rust wrapper and rerun the experiment from phase 2.
 
-**Exit when** Warp meets R1–R7 and the existing Go CLI builds independently.
+```sh
+mkdir -p build
+CGO_ENABLED=1 go build -buildmode=c-archive -o build/libkhmer.a ./ffi/go
+go test ./engine -run '^$' -bench . -benchmem -count 10
+```
 
-## 4. Expose the C ABI and integrate Ghostty
+**Exit when** Warp meets R1–R7, the Go CLI still builds independently and the native call can be measured separately from shaping.
 
-- [ ] Build `khmer-ffi` with `cargo build --release -p khmer-ffi`. Provide the header, target-specific link instructions and a C smoke test that exercises sizing, insufficient capacity and invalid input.
-- [ ] Link the static library in a Zig test using `@cImport`. Compare its output with the Rust fixtures and run under a memory checker where supported.
+## 4. Test the same archive in Ghostty
+
+- [ ] Link the archive in a Zig smoke test using `@cImport`. Compare outputs with the Go fixtures and verify record layout.
 - [ ] Pin a Ghostty revision. Inspect [shape.zig](https://github.com/ghostty-org/ghostty/blob/main/src/font/shape.zig) and [run.zig](https://github.com/ghostty-org/ghostty/blob/main/src/font/shaper/run.zig). Verify how font selection and cursor boundaries split runs before selecting a hook.
 - [ ] Pass the original text to the host shaper and map positions back to the row. Exercise CoreText on macOS and HarfBuzz on Linux. Verify cache invalidation and fallback with a missing Khmer font.
 
-**Exit when** C and Zig agree with Rust on every shared fixture and Ghostty passes the same rendering checks as Warp.
+**Exit when** C, Rust and Zig callers agree with Go on every shared fixture and Ghostty passes the same rendering checks as Warp.
 
-## 5. Decide whether to enable by default
+## 5. Decide whether to keep Go
+
+**Default decision** — Keep Go if correctness, performance and host packaging pass. Evaluate each host separately. A failed integration is a reason to investigate before choosing a language.
+
+Measure three layers on the same hardware and pinned release builds. Benchmark pure Go with reusable buffers, then a native caller through the C ABI, then the complete terminal with the feature off and on. Measure an empty ABI call to isolate transition cost. Use the [workloads](requirements.md#performance-checks) plus 120-column rows and 40-row redraws. Warm up caches, alternate baseline and candidate runs, and collect at least ten runs per case. Include sustained scrolling with normal garbage collection enabled.
+
+| Measure | Proposed decision criterion |
+| --- | --- |
+| Correctness | Pass all shared fixtures and R1–R7. Fix any failure before comparing speed. |
+| ASCII | Zero layout calls and zero extra allocations. Investigate repeatable frame-time regressions above 5%. |
+| Common Go layout path | Zero allocations per operation after buffer reuse. Report native caller allocations separately. |
+| Dense 120-column Khmer row | p95 below 50 µs including the native call and mapping. |
+| Full 40-row redraw | Increase in p95 frame time below 2 ms versus the same host with the feature off. Measure frames directly. |
+| Distribution | Aim for less than 2 MiB added to the stripped host binary. Record startup time, resident memory, supported targets and maintainer constraints. Treat size as a review trigger. |
+
+Record the host and engine commits, OS, CPU, compiler flags, font, fixtures, raw samples, median, p95 and allocation counts in `benchmarks/results/`. For each host record **keep Go**, **optimize and retest**, **compare Rust**, or **insufficient evidence**, with the reason.
+
+- If time is spent in font selection, shaping or host redraw, fix that layer and repeat the measurements.
+- If Go allocation or boundary overhead dominates, reuse buffers and batch calls per run before retesting.
+- If Go-specific costs still miss the targets or a required host cannot accept the runtime or build dependencies, prototype only the affected core in Rust. Reuse the same header, fixtures and host adapter. Adopt the port only if it resolves the documented blocker and passes the same checks.
+- If a host cannot be tested, leave its decision open. Keep the current CLI available throughout.
+
+## 6. Decide whether to enable by default
 
 - [ ] Publish the [performance comparison](requirements.md#performance-checks) and visual results for each tested backend. Mark any untested platform explicitly.
 - [ ] Verify shell editing, Neovim, selection and copying across wrapped rows. Ask a Khmer reader to review the visual samples.

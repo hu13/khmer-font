@@ -4,10 +4,10 @@
 
 ## Ownership
 
-The host owns terminal state, row breaks, style, font selection, shaping, glyph caching and drawing. The proposed Rust library identifies Khmer groups and maps their UTF-8 ranges to the cells already allocated by the host. Warp can call Rust directly. Ghostty can link the same implementation through a small versioned C ABI.
+The host owns terminal state, row breaks, style, font selection, shaping, glyph caching and drawing. The proposed Go package identifies Khmer groups and maps their UTF-8 ranges to the cells already allocated by the host. Go callers import the package directly. Warp (Rust) and Ghostty (Zig) call the same versioned C ABI through a thin cgo adapter.
 
 ```text
-host grid → visible row text + scalar cell offsets → khmer-core
+host grid → visible row text + scalar cell offsets → engine
                                                         ↓
 host drawing ← native shaping of original text ← cluster spans
 ```
@@ -18,9 +18,9 @@ A cluster is a group the adapter should keep together when building a shaping ru
 
 | Path | Responsibility |
 | --- | --- |
-| Cargo.toml | Rust workspace alongside the existing Go module |
-| crates/khmer-core/ | Classification, segmentation, mapping and reusable output buffers |
-| crates/khmer-ffi/ | Static library, checked C inputs and status conversion |
+| engine/ | Pure Go segmentation, UTF-8 validation and cluster mapping with caller-owned buffers |
+| ffi/go/ | Separate cgo main package exporting the C entry point for native hosts |
+| bindings/rust/ | Safe Warp wrapper around the C ABI |
 | include/khmer.h | Versioned C declarations and ownership rules |
 | bindings/zig/ | Zig import and ABI smoke tests |
 | tests/fixtures/ | Shared UTF-8 inputs, source cells and expected spans |
@@ -29,32 +29,34 @@ A cluster is a group the adapter should keep together when building a shaping ru
 
 Keep [Go grouping](../internal/khmer/khmer.go) as the starting reference for segmentation. Extract the source ownership idea from [arrange](../internal/screen/draw.go). Its space adjustment and border padding belong to the wrapper. Leave [font generation](../internal/cells/build.go), the piece table and the PTY in Go. Native shaping receives the original characters without legacy reordering or removal of join controls.
 
-## Proposed Rust contract
+## Proposed Go contract
 
-```rust
-pub struct Cluster {
-    pub bytes: core::ops::Range<usize>,
-    pub cells: core::ops::Range<u32>,
+```go
+type Cluster struct {
+    ByteStart, ByteEnd uint32
+    CellStart, CellEnd uint32
 }
 
-pub fn layout_into(
-    text: &str,
-    cell_offsets: &[u32],
-    out: &mut Vec<Cluster>,
-) -> Result<(), LayoutError>;
+func LayoutInto(text []byte, offsets []uint32, dst []Cluster) (required int, err error)
 ```
+
+Extract classification and grouping rules into a dependency-free package shared with the CLI. Avoid importing the whole [legacy package](../internal/khmer/khmer.go) into the engine. Its initializer loads the embedded piece table and builds maps that native shaping does not use. Keep the CLI free of cgo dependencies from this feature.
 
 - Input is one contiguous visible row fragment. Split at cell gaps, hard row boundaries and redaction boundaries. Preserve source indices through any host-specific conversion.
 - For N Unicode scalars supply N starting columns and one exclusive ending column, all row-relative and nondecreasing. Repeated starts allow several scalars to share a cell. The final entry includes any wide-cell continuation. Empty text takes one boundary.
 - Emit only Khmer groups, in source order. Byte ranges are half-open UTF-8 offsets relative to the fragment. A group spanning scalar indices [i, j) gets cells [offsets[i], offsets[j]). A zero-width span never reserves a new column. Fall back if the host cannot place it safely.
-- Clear output on entry, validate before emitting and reuse capacity. Invalid mapping returns an error with empty output. The adapter keeps the original cell map for cursor movement and hit testing.
+- Validate before emitting. On success read only the first required records. If len(dst) is too small, return the required count and a short-buffer error. Leave dst untouched on any error. The adapter keeps the original cell map for cursor movement and hit testing.
 
 ### Worked mapping
 
 For `Aក្រB` the five scalars are A, KA, COENG, RO and B. The Khmer group covers bytes [1, 10). With example host offsets `[0, 1, 1, 2, 3, 4]` the group occupies columns [1, 3) and B starts at 3. With `[0, 1, 1, 1, 2, 3]` the same bytes occupy [1, 2) and B starts at 2. Neither example dictates how the terminal should measure Khmer.
 
-## C and Zig boundary
+## Native boundary
 
 Propose `khmer_layout_v1` with a UTF-8 pointer and byte length, a uint32_t offset array and count, caller-owned output and capacity in records, and a required-count pointer. Each record holds four uint32_t values for exclusive-ended byte and cell ranges. Use size_t for counts. Reject unrepresentable byte offsets.
 
-Allow a null output at zero capacity for sizing. Return distinct statuses for success, insufficient capacity, invalid UTF-8, invalid offsets and overflow. On insufficient capacity report the required count and write no partial records. Document alignment, non-overlap and lifetime rules. Retain no pointers and never unwind across the ABI. Verify record size and field offsets in Rust, C and Zig before publishing the header.
+Allow a null output at zero capacity for sizing. Return distinct statuses for success, insufficient capacity, invalid UTF-8, invalid offsets and overflow. On insufficient capacity report the required count and write no partial records. Document alignment, non-overlap and lifetime rules. Retain no pointers and never unwind across the ABI. Verify record size and field offsets in Go, Rust, C and Zig before publishing the header.
+
+Use one call per contiguous Khmer-containing run, with reusable host buffers. Skip the boundary entirely for ASCII. Keep Go pointers out of returned records and convert recoverable Go panics to an error status at the export boundary. Validate sizes before constructing slices. The host must supply valid pointers for the duration of the call.
+
+The [Go archive build](https://pkg.go.dev/cmd/go#hdr-Build_modes) includes the Go runtime. Check target linker flags, [cgo cross-compilation requirements](https://pkg.go.dev/cmd/cgo) and host signal handling. A Rust implementation is an alternative behind the same header if the [benchmark decision](build-plan.md#5-decide-whether-to-keep-go) warrants it. Browser hosts need a separate JS or WebAssembly adapter and their own measurements.
