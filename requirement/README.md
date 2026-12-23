@@ -2,7 +2,9 @@
 
 **Status** — Prototype in Go first. Use the [benchmark decision](build-plan.md#6-decide-whether-to-keep-go) before starting a Rust port. The existing Go CLI remains the supported implementation.
 
-The first milestone is a Warp prototype that displays stacked Khmer correctly while preserving the terminal's original Unicode, cursor positions and selection. Use that prototype to determine which layout rules need to be shared with Ghostty.
+Start with [Phase 0](build-plan.md#0-evaluate-existing-engines). **Option C** keeps the Go engine independent and uses KTE for comparison. Revisit [Option B](build-plan.md#option-b-after-a-rust-decision) only if the benchmark review leads to a Rust switch.
+
+The first integration milestone is a Warp prototype that displays stacked Khmer correctly while preserving the terminal's original Unicode, cursor positions and selection. Use that prototype to determine which layout rules need to be shared with Ghostty.
 
 | Document | What it covers |
 | --- | --- |

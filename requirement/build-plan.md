@@ -4,9 +4,22 @@
 
 Each phase should produce a reviewable change on the fork. The commands below describe planned targets. No embedding benchmarks have been run yet.
 
+## 0. Evaluate existing engines
+
+**Option C is selected.** Build the engine independently in Go. Use Khmer Terminal Engine (KTE) as an external reference for segmentation and benchmarks. Keep the production Go module, CLI, native archive and host packages independent of KTE. Run comparisons in a separate checkout so normal builds and tests need no KTE installation.
+
+- [ ] Check out [KTE at 27d18b3](https://github.com/touchde/khmer-terminal-engine/tree/27d18b34b5c78c3ecd6f024d046625561b091c18). Record the full revision, toolchain, license, commands and test results. Run `cargo test --workspace --locked` in that checkout. Track unavailable dependencies or failures explicitly.
+- [ ] Compare its [corpus](https://github.com/touchde/khmer-terminal-engine/tree/27d18b34b5c78c3ecd6f024d046625561b091c18/tests/corpus) with [Go grouping](../internal/khmer/khmer.go). Preserve original UTF-8. Convert Go rune counts and KTE cluster boundaries to byte offsets before comparing Khmer spans. Record case IDs, both results and the reason for each disagreement. Classify differences as a defect, an intentional policy difference or unresolved.
+- [ ] Inspect [KTE cell layout](https://github.com/touchde/khmer-terminal-engine/blob/27d18b34b5c78c3ecd6f024d046625561b091c18/crates/kte-cell/src/lib.rs) and its [C API](https://github.com/touchde/khmer-terminal-engine/blob/27d18b34b5c78c3ecd6f024d046625561b091c18/include/kte.h) against our [worked mapping](architecture.md#worked-mapping). Test both column maps for `Aក្រB`. Preserve the host's columns even when KTE's computed widths differ. Mark unsupported comparisons explicitly.
+- [ ] Study the [Kitty shaping patch](https://github.com/theamdara/kitty-khmer-script-support/commit/df63ea249c74b44a3967ab58a4a7b1e266b91956). Capture regression cases for clipped marks, shifted following text and selection. Keep font-dependent width changes outside this release.
+- [ ] Benchmark equivalent segmentation work on identical inputs with optimized builds. Record corpus IDs, input sizes, hardware, flags, raw timings and allocation methodology. Measure archive size separately from stripped executable growth. Keep KTE width calculation, Go cell mapping and full host rendering in separate results.
+
+**Exit when** `benchmarks/results/phase-0.md` records the pinned baseline, discrepancies, regression cases for phase 1 and any gaps. Unavailable measurements remain open. Phase 0 requires no KTE integration in Warp or Ghostty. Revisit [Option B](#option-b-after-a-rust-decision) only after a benchmark-backed decision to switch to Rust.
+
 ## 1. Establish a reference
 
 - [ ] Run `go test ./...` and capture the base revision and toolchain.
+- [ ] Turn phase 0 discrepancies into independently justified regression cases. Preserve the source case ID and rationale.
 - [ ] Encode the [minimum fixtures](requirements.md#minimum-fixture-set) as UTF-8 JSON with text, scalar cell offsets, expected byte and column ranges, and a short rationale.
 - [ ] Compare group boundaries with Go's `Next`. Record deliberate differences, especially join controls and orphan marks. Keep native expectations separate from generated font pieces.
 - [ ] Capture screenshots of the first available host (Warp by default) and source cell maps before changing the renderer.
@@ -30,6 +43,7 @@ If Warp access, build constraints or distribution requirements block the prototy
 Follow the [Go core build architecture](go-core-build-architecture.md) for package boundaries, buffer ownership and native build checks.
 
 - [ ] Implement the [Go contract](architecture.md#proposed-go-contract) in `engine/`. Share segmentation rules with the CLI while keeping the generated font table, screen model and PTY out of the archive.
+- [ ] Repeat the phase 0 segmentation comparison with the extracted Go engine and record any changes from the legacy implementation.
 - [ ] Run shared fixtures and fuzz invalid UTF-8, offset arrays, buffer lengths and long combining sequences. Verify concurrent calls with `go test -race ./engine`.
 - [ ] Add a cgo main package in `ffi/go/` with an empty main and an exported `khmer_layout_v1`. Build a static archive for the host platform. Check its generated header against the public header.
 - [ ] Assert the [C status and count contract](architecture.md#native-boundary) for sizing, exact capacity, short buffers, invalid input, overflow and repeated calls. Seed the count and output with sentinel values to reveal stale results. Link the archive into the first host through its wrapper (Rust for Warp, Zig for Ghostty) and repeat the baseline experiment.
@@ -91,6 +105,12 @@ Record the host and engine commits, OS, CPU, compiler flags, font, fixtures, raw
 - If Go allocation or boundary overhead dominates, reuse buffers and batch calls per run before retesting.
 - If Go-specific costs still miss the targets or a required host cannot accept the runtime or build dependencies, prototype only the affected core in Rust. Reuse the same header, fixtures and host adapter. Adopt the port only if it resolves the documented blocker and passes the same checks.
 - If a host cannot be tested, leave its decision open. Keep the current CLI available throughout.
+
+### Option B after a Rust decision
+
+Continue with Option C unless the phase 6 report records an explicit decision to switch to Rust based on benchmark and host evidence. A faster KTE microbenchmark or a decision to compare Rust alone does not trigger Option B.
+
+After a switch decision, evaluate reusing KTE's `kte-unicode` segmentation with our own host-cell mapping. Compare it with independent Rust segmentation under the same fixtures, C ABI, host adapters and release settings. Check dependency footprint, licensing, maintenance, R1–R7 and I1–I7 before adopting it. Keep the host's grid authoritative regardless of which segmenter wins.
 
 ## 7. Decide whether to enable by default
 

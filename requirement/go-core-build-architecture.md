@@ -6,6 +6,8 @@
 
 The first deliverable is a native caller that maps `Aក្រB` correctly without starting a shell, loading the Khmer Cells table or installing a font. The packages and commands below describe planned work.
 
+Follow [Option C](build-plan.md#0-evaluate-existing-engines). Keep KTE in a separate evaluation checkout. [Option B](build-plan.md#option-b-after-a-rust-decision) would reuse KTE segmentation only if selected after a decision to switch to Rust.
+
 ## Package boundaries
 
 ```text
