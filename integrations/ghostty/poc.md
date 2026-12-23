@@ -109,3 +109,30 @@ On the pinned font and corpus the four steps between the five visual lines of sa
 Run `python3 -B integrations/ghostty/styles.py "$KTE_CORPUS" "$root/styles"` and open `$root/styles/styles.html`. Requires the same local Khmer MN collection, Swift, Go and hb-shape as the shaping controls. Regular and bold use faces 0 and 1. Italic variants shear the Khmer glyphs by 12 degrees about the baseline. The 1,248 px canvas reflows at group boundaries and grows vertically.
 
 The 48 reference panels cover 34 samples at 18, 24 and 32 pt, four styles per size and 2× raster scale. To allow for antialiasing the test adds two device pixels to the scaled target clearance before calling the Go engine. It checks the final raster for edge contact and separation between successive physical lines. The smallest clear gaps in the local run were 9, 12 and 16 pixels respectively. These checks cover line spacing and page bounds. They do not establish correct mark attachment within each word, mixed styles on one line or live Ghostty behavior.
+
+## Live natural advances
+
+Local prototype ac0b4f9 uses Ghostty 3b9972e41e76, Zig 0.17.1, ReleaseFast and ReleaseLocal on macOS 27.2.1 arm64. With the executable and corpus paths set as above, use fresh capture directories for each run.
+
+```sh
+KHMER_NATURAL=1 FIXTURE_SECONDS=1 make ghostty-smoke
+make ghostty-natural CAPTURES=bin/live/default
+make ghostty-natural CAPTURES=bin/live/taller EXTRA_HEIGHT=59
+```
+
+The harness sets KHMER_POC=1 and KHMER_NATURAL=1 together only for the candidate. Flags are read once at startup. Restart the test process to change modes. Each 56 × 14 window uses 18 pt and the same height setting across stock, disabled, mapping and candidate builds. The harness checks for a positive Core Text trace on ក្រ and compares disabled PNGs with stock.
+
+For a mapped, all-Khmer, single left-to-right Core Text run, the shaper checks every pen position and advance against the allocated width on a cache miss. It preserves native positions relative to the grid when they fit. Otherwise it retains the existing anchor calculation. Natural mode bypasses Metal fitting. It leaves application-visible columns and source bytes alone. The pen check cannot exclude ink overhang or prove that an internal selection aligns with the painted glyphs.
+
+The separate raster control previously moved an in-bounds 25 px group by 9.5 px in 44 px. The revised single-group fit keeps its origin and only corrects overflow. Go and C regressions cover this change. The [geometry samples](../../benchmarks/results/ghostty-geometry.txt) measure Go arithmetic only. The native boundary, cache behavior and frame p95 still require [#12](https://github.com/hu13/khmer-font/issues/12).
+
+### Live results for 34 samples
+
+The rebuilt app passed the cursor and forced-error probes. All eight disabled and mapping captures matched stock. The candidate produced the following results for samples 13–16 and the other three pages.
+
+| Trace for ក្រ | Stock | Natural | Pages differing from mapping |
+| --- | --- | --- | --- |
+| 22 × 48 px | [Default](evidence/48-baseline.png) | [Default](evidence/48-embedded.png) | 4/4 |
+| 22 × 76 px | [Extra height](evidence/76-baseline.png) | [Extra height](evidence/76-embedded.png) | 3/4 |
+
+The 13–16 images repeated byte-for-byte across two builds at each height. PNG differences for 17–25 at both heights and 26–34 at 76 px need [repeatability checks](https://github.com/hu13/khmer-font/issues/23). Page differences alone do not prove better placement. The extra height is a manual diagnostic setting. M2d remains open.

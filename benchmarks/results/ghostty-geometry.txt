@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: khmer-font/engine
+cpu: Apple M4 Pro
+BenchmarkLineStep-14     	303541282	         3.976 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14     	313875624	         3.916 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14     	312123595	         3.818 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14    	54493437	        22.93 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14    	52377729	        23.01 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14    	53740165	        22.97 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	khmer-font/engine	7.485s

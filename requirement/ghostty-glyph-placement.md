@@ -79,3 +79,17 @@ Keep CoreText, rasterization, caches and GPU drawing in Ghostty. Leave `khmer_la
 ## Review and test cadence
 
 Submit the capture harness, tracing, correction and acceptance evidence as separate reviewable changes. Run the minimal regression and its negative control after every experiment. Run all corpus pages after every renderer change. Follow the [repository test schedule](build-plan.md#how-often-to-test) for cross-language tests, commits and clean builds. Defer Warp, SDK packaging and language changes until their existing milestones.
+
+## M2d evidence and follow-up
+
+The [live prototype](../integrations/ghostty/poc.md#live-natural-advances) separates horizontal position from row height. The mapping-only control preserved stock pixels. A successful group mapping therefore cannot stand in for a visible correction. Review also reproduced unwanted centering in the raster control. Keep the new origin regression tests even when evaluating the natural path.
+
+| Open question | Required evidence |
+| --- | --- |
+| [Cursor and style boundaries #19](https://github.com/hu13/khmer-font/issues/19) | Verify ink, selection and copied bytes during movement and reflow. Cursor reports alone miss visual jumps. |
+| [Stable row metrics #20](https://github.com/hu13/khmer-font/issues/20) | Measure ink across fonts, styles and scales. The live 76 px setting is a manual control and the offline 74 px result is sample-specific. |
+| [Raster control #21](https://github.com/hu13/khmer-font/issues/21) | Trace applied and skipped transforms. Measure relative mark error from per-quad rounding before attributing a visual difference to it. |
+| [OpenGL #22](https://github.com/hu13/khmer-font/issues/22) | Compile and test fallback before extending support beyond Metal. A field guard alone gives no Linux evidence. |
+| [Host costs #12](https://github.com/hu13/khmer-font/issues/12) and [startup flags #13](https://github.com/hu13/khmer-font/issues/13) | Verify the startup change after integration and benchmark cold and warm frames against stock and disabled builds. |
+| [Adaptive widths #17](https://github.com/hu13/khmer-font/issues/17) | Retain the existing grid until interaction and reflow tests justify changing application-visible widths. |
+| [Repeatability #23](https://github.com/hu13/khmer-font/issues/23) | Resolve the [cross-build PNG differences](../integrations/ghostty/poc.md#live-results-for-34-samples) before treating page counts as stable. |
