@@ -33,4 +33,4 @@ Run fixtures at the right margin and in both normal and alternate screens. Inclu
 
 ## Performance checks
 
-Benchmark ASCII, mixed and dense Khmer rows at 80 and 160 columns. Compare the same host revision and release profile with the feature disabled and enabled. Record median and p95 frame time, allocations per row and cache hits for scrolling, single-cell edits and unchanged frames. Require zero extra heap allocations for ASCII detection. Investigate repeatable regressions before enabling by default. Establish timing budgets from native measurements.
+Benchmark ASCII, mixed and dense Khmer rows at 80 and 160 columns. Compare the same host revision and release profile with the feature disabled and enabled. Record median and p95 frame time, allocations per row and cache hits for scrolling, single-cell edits and unchanged frames. Require zero extra heap allocations for ASCII detection. Investigate repeatable regressions before enabling by default. The [phase 6 targets](build-plan.md#6-decide-whether-to-keep-go) are provisional. Calibrate them from native baselines and record the final budgets before acceptance testing.

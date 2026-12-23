@@ -1,6 +1,6 @@
 # Embedding Khmer layout in terminal renderers
 
-**Status** — Prototype in Go first. Use the [benchmark decision](build-plan.md#5-decide-whether-to-keep-go) before starting a Rust port. The existing Go CLI remains the supported implementation.
+**Status** — Prototype in Go first. Use the [benchmark decision](build-plan.md#6-decide-whether-to-keep-go) before starting a Rust port. The existing Go CLI remains the supported implementation.
 
 The first milestone is a Warp prototype that displays stacked Khmer correctly while preserving the terminal's original Unicode, cursor positions and selection. Use that prototype to determine which layout rules need to be shared with Ghostty.
 

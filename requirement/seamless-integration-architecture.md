@@ -89,6 +89,22 @@ engine/ + ffi/go/ + include/khmer.h
 
 **Unsupported targets.** Report the requested target, available packages and explicit source-build or feature-disable options. Reject a missing, corrupt or incompatible archive before linking. Hosts must be able to disable the dependency at build time and retain their original renderer. Browser terminals require a separate JS or WebAssembly adapter.
 
+## Cargo target packages
+
+Publish one safe wrapper crate and a separate archive crate per supported target. Keep the native bytes out of the wrapper. Use [Cargo platform dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#platform-specific-dependencies) to select which crate builds and links. For example, a proposed wrapper release could use these exact pins.
+
+```toml
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+khmer-engine-darwin-arm64 = "=1.0.0"
+
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))'.dependencies]
+khmer-engine-linux-x86_64-gnu = "=1.0.0"
+```
+
+Each archive crate bundles its own verified binary and emits the target's native link metadata. Have the wrapper use the selected crate's declarations. Reject untested triples or platform minimums even if a broad cfg matches. Keep the explicit source-build path independent of prebuilt linking.
+
+Run `cargo package` for each crate and measure the compressed `.crate` against the [registry limit](https://doc.rust-lang.org/cargo/reference/publishing.html). Splitting by target does not guarantee a single archive fits. If it exceeds the limit, test a pinned alternative registry or vendored package before claiming support. Publish target packages before the matching wrapper. A changed archive needs a new version and wrapper pin. Test an unchanged consumer against the new compatible wrapper and replay the old lockfile separately. For I2, fetch the locked dependencies first, then rebuild offline with a clean target directory.
+
 ## Consumer acceptance tests
 
 Run each check against staged release packages from outside the engine checkout. Record the package versions, target, host revision, commands, results and any manual steps in `benchmarks/results/`. Treat an untested combination as unverified.
@@ -103,4 +119,4 @@ Run each check against staged release packages from outside the engine checkout.
 | I6 | Source build | Rebuild twice from pinned inputs, compare artifacts, explain discrepancies and run the same fixtures offline against the source-built library. |
 | I7 | Host acceptance | Record added build steps, toolchains, binary size, startup, memory and any policy on embedded runtimes. Identify unresolved maintainer objections separately from measured performance. |
 
-An example that links successfully proves packaging only. Require the two host integrations to demonstrate correct rendering independently. Apply the [Go decision](build-plan.md#5-decide-whether-to-keep-go) to each host, even if timing targets pass.
+An example that links successfully proves packaging only. Require the two host integrations to demonstrate correct rendering independently. Apply the [Go decision](build-plan.md#6-decide-whether-to-keep-go) to each host, even if timing targets pass.

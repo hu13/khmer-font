@@ -57,8 +57,17 @@ For `Aក្រB` the five scalars are A, KA, COENG, RO and B. The Khmer group c
 
 Propose `khmer_layout_v1` with a UTF-8 pointer and byte length, a uint32_t offset array and count, caller-owned output and capacity in records, and a required-count pointer. Each record holds four uint32_t values for exclusive-ended byte and cell ranges. Use size_t for counts. Reject unrepresentable byte offsets.
 
-Allow a null output at zero capacity for sizing. Return distinct statuses for success, insufficient capacity, invalid UTF-8, invalid offsets and overflow. On insufficient capacity report the required count and write no partial records. Document alignment, non-overlap and lifetime rules. Retain no pointers and never unwind across the ABI. Verify record size and field offsets in Go, Rust, C and Zig before publishing the header.
+Require a writable `size_t *required`. Reject a null count pointer as invalid argument without dereferencing it. For a valid pointer initialize `*required` to zero before validating input. Allow null output only at zero capacity. Validate inputs before reporting a short buffer.
+
+| Status | `*required` | Destination |
+| --- | --- | --- |
+| Success, including zero groups | Number written | Only the returned prefix is valid |
+| Insufficient capacity, including a sizing call with groups | Total records needed | Unchanged |
+| Invalid argument, invalid UTF-8, invalid offsets or overflow | Zero when writable | Unchanged |
+| Internal failure | Zero when writable | Discard output |
+
+Use distinct status codes for each error. A sizing call with no groups succeeds with count zero. Document alignment, non-overlap and lifetime rules. Retain no pointers and never unwind across the ABI. Verify record size and field offsets in Go, Rust, C and Zig before publishing the header.
 
 Use one call per contiguous Khmer-containing run, with reusable host buffers. Skip the boundary entirely for ASCII. Keep Go pointers out of returned records and convert recoverable Go panics to an error status at the export boundary. Validate sizes before constructing slices. The host must supply valid pointers for the duration of the call.
 
-The [Go archive build](https://pkg.go.dev/cmd/go#hdr-Build_modes) includes the Go runtime. Check target linker flags, [cgo cross-compilation requirements](https://pkg.go.dev/cmd/cgo) and host signal handling. A Rust implementation is an alternative behind the same header if the [benchmark decision](build-plan.md#5-decide-whether-to-keep-go) warrants it. Browser hosts need a separate JS or WebAssembly adapter and their own measurements.
+The [Go archive build](https://pkg.go.dev/cmd/go#hdr-Build_modes) includes the Go runtime. Apply the [runtime and final link checks](go-core-build-architecture.md#final-application-link-checks) before declaring a host supported. Check target linker flags, [cgo cross-compilation requirements](https://pkg.go.dev/cmd/cgo) and host signal handling. A Rust implementation is an alternative behind the same header if the [benchmark decision](build-plan.md#6-decide-whether-to-keep-go) warrants it. Browser hosts need a separate JS or WebAssembly adapter and their own measurements.

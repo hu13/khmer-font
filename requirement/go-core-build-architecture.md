@@ -2,7 +2,7 @@
 
 [Overview](README.md) · [Layout contract](architecture.md) · [Build plan](build-plan.md) · [Acceptance tests](requirements.md)
 
-**Proposal.** Build one Khmer segmentation and cell-mapping engine in Go. The CLI can use it directly. Warp and Ghostty can link a target-specific static archive through a versioned C interface. Keep Go if the integration meets the [benchmark and packaging criteria](build-plan.md#5-decide-whether-to-keep-go).
+**Proposal.** Build one Khmer segmentation and cell-mapping engine in Go. The CLI can use it directly. Warp and Ghostty can link a target-specific static archive through a versioned C interface. Keep Go if the integration meets the [benchmark and packaging criteria](build-plan.md#6-decide-whether-to-keep-go).
 
 The first deliverable is a native caller that maps `Aក្រB` correctly without starting a shell, loading the Khmer Cells table or installing a font. The packages and commands below describe planned work.
 
@@ -84,6 +84,13 @@ The archive build produces `build/libkhmer.a` and a generated `build/libkhmer.h`
 - In Warp, call the adapter before splitting shaping runs. Test both programming-ligature settings. In Ghostty, verify run boundaries before dispatching to HarfBuzz or CoreText. Keep a feature switch for rollback in each host.
 - Browser terminals need a separate JavaScript or WebAssembly integration. The native archive covers only hosts that can link it.
 
+## Final application link checks
+
+1. Inventory each host's native dependencies, including dynamically loaded components. Check for another embedded Go runtime using the dependency graph and final link map. Multiple independent Go runtimes are a compatibility risk. The [Go runtime discussion](https://github.com/golang/go/issues/65050) concerns shared libraries, so it does not establish the behavior of every static link.
+2. If another Go archive is present, evaluate a single combined Go archive with one runtime where the host controls both builds. Otherwise leave that configuration unsupported pending evidence and evaluate the alternative core in phase 6. Do not assume that a successful link proves correct runtime behavior.
+3. For Ghostty on macOS, follow dependencies through the intermediate library into the app link. Record required frameworks, system libraries, deployment minimum and link order in `packaging/targets/`. Verify candidates such as CoreFoundation, Security and `-lresolv` from the actual build rather than hard-coding a universal list.
+4. Run the packaged application on the target. Exercise startup, concurrent layout under sustained redraw, host signal handling and shutdown. Compare with the feature disabled. Attach the final link command, link map and test outcomes to I7.
+
 ## From archive to consumer package
 
 The archive command is for package producers and explicit source builds. Follow the [distribution and compatibility policy](seamless-integration-architecture.md#distribution-and-compatibility) to deliver the Rust, Zig and CMake packages. Test the packaged versions without Go installed before marking any binary target supported.
@@ -102,4 +109,4 @@ Measure pure Go, the native call including mapping, and complete frames separate
 | Integration | Pass [I1–I7](seamless-integration-architecture.md#consumer-acceptance-tests) for each claimed host and target |
 | Correctness | Pass all shared fixtures and [R1–R7](requirements.md#release-criteria-for-the-first-native-integration) |
 
-These targets are provisional. Follow the [measurement protocol](build-plan.md#5-decide-whether-to-keep-go) and record a decision for each host. Keep Go when it passes. If costs come from buffer churn or excessive calls, reuse buffers and batch work before retesting. If the renderer dominates, fix the host path. Compare a Rust implementation behind the same ABI only if Go-specific costs persist or a host cannot accept the runtime or build dependencies. Leave untested hosts undecided.
+These targets are provisional. Follow the [measurement protocol](build-plan.md#6-decide-whether-to-keep-go) and record a decision for each host. Keep Go when it passes. If costs come from buffer churn or excessive calls, reuse buffers and batch work before retesting. If the renderer dominates, fix the host path. Compare a Rust implementation behind the same ABI only if Go-specific costs persist or a host cannot accept the runtime or build dependencies. Leave untested hosts undecided.
