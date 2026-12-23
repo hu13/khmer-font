@@ -1,0 +1,174 @@
+"""Compare four native Ghostty modes on the pinned KTE corpus (macOS)."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+
+PAGES = ((1, 12), (13, 16), (17, 25), (26, 34))
+SHA256 = "9b1c7a810d4c38f8d5345fe5748ddd9b9c935c73252bb9aefe2f89a37e737977"
+
+
+def show(source, prefix):
+    data = source.read_bytes()
+    if hashlib.sha256(data).hexdigest() != SHA256:
+        raise ValueError("Expected the pinned KTE corpus")
+    rows = json.loads(data)
+    time.sleep(0.5)
+    for page, (start, end) in enumerate(PAGES):
+        text = "\033[?25l\033[2J\033[H" + "\r\n".join(
+            "\033[36m%02d  \033[0m" % n + rows[n - 1]["text"]
+            for n in range(start, end + 1)
+        )
+        os.write(1, text.encode())
+        ready = Path(f"{prefix}{page}.ready")
+        ready.touch()
+        for _ in range(700):
+            if not ready.exists():
+                break
+            time.sleep(0.05)
+        else:
+            raise TimeoutError("No capture acknowledgement")
+
+
+def comparison(out):
+    """Bundle the original screenshots so the demo also works offline."""
+    import base64
+
+    sections = []
+    titles = ("Words and numbers", "Sentences and wrapping", "Stacks and marks", "Mixed scripts")
+    for i, (start, end) in enumerate(PAGES):
+        figures = []
+        for mode, label in (("baseline", "Stock Ghostty"), ("embedded", "Ghostty + Go fitting")):
+            data = (out / f"{mode}{i}.png").read_bytes()
+            encoded = base64.b64encode(data).decode("ascii")
+            figures.append(f'<figure><figcaption>{label}</figcaption>'
+                           f'<img alt="{label}, samples {start} to {end}" '
+                           f'src="data:image/png;base64,{encoded}"></figure>')
+        sections.append(f'<section><h2>{start:02}–{end} &nbsp; {titles[i]}</h2>'
+                        f'<div>{"".join(figures)}</div></section>')
+    (out / "comparison.html").write_text("""<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Khmer in Ghostty · Native rendering comparison</title>
+<style>
+body{margin:3vw auto;width:94vw;max-width:1900px;background:#11151c;color:#f2f6fc;font:16px system-ui}
+p,figcaption{color:#b6c1d2}h1{font-size:clamp(24px,3vw,40px);margin-bottom:0}
+h2{font-size:18px;margin:32px 0 12px}div{display:grid;grid-template-columns:1fr 1fr;gap:1.5vw}
+figure{margin:0;min-width:0}img{width:100%;margin-top:10px;cursor:zoom-in}
+figure+figure figcaption{color:#8ddac6}dialog{background:#1c212b;color:white;border:none;border-radius:12px}
+dialog img{display:block;width:auto;max-width:90vw;max-height:78vh;cursor:pointer}
+dialog::backdrop{background:#000c}button{background:#c7eee4;color:#132127;border:0;padding:8px 16px;border-radius:6px;cursor:pointer}
+</style><h1>Khmer in Ghostty</h1>
+<p>34 KTE samples · CoreText / Metal · 56 × 14 cells · 18 pt · Default spacing</p>
+<p>Select a capture to enlarge it. Click the enlarged image to switch between the two builds.</p>
+""" + "".join(sections) + """
+<dialog><button>Close</button> &nbsp; <span></span><img alt="Enlarged comparison"></dialog>
+<script>
+const dlg=document.querySelector('dialog'), zoom=dlg.querySelector('img');
+let current;
+function show(im){
+  current=im;
+  zoom.src=im.src;
+  dlg.querySelector('span').textContent=im.alt;
+}
+for(const im of document.querySelectorAll('figure img')){
+  im.onclick=()=>{show(im);dlg.showModal()};
+}
+zoom.onclick=()=>show([...current.closest('div').querySelectorAll('img')].find(im=>im!==current));
+dlg.querySelector('button').onclick=()=>dlg.close();
+</script>""", encoding="utf-8")
+
+
+
+def capture(base, patched, source, out):
+    out.mkdir()
+    here = Path(__file__).resolve()
+    helper = out / "window"
+    subprocess.run(["swiftc", here.with_name("window.swift"), "-o", helper], check=True)
+    dimensions = None
+    for mode in ("baseline", "off", "mapping", "embedded"):
+        env = dict(os.environ, GHOSTTY_LOG="stderr")
+        for flag in ("KHMER_POC", "KHMER_POC_FAIL", "KHMER_POC_TRACE", "KHMER_MAPPING_ONLY"):
+            env.pop(flag, None)
+        if mode in ("mapping", "embedded"):
+            env.update(KHMER_POC="1", KHMER_POC_TRACE="1")
+        if mode == "mapping":
+            env["KHMER_MAPPING_ONLY"] = "1"
+        args = [
+            base if mode == "baseline" else patched,
+            "--config-default-files=false", "--window-save-state=never",
+            "--shell-integration=none", "--quit-after-last-window-closed=true",
+            "--window-width=56", "--window-height=14", "--font-size=18",
+            "--window-inherit-font-size=false",
+            "-e", "/bin/zsh", "-f", "-c", 'exec /usr/bin/python3 "$@"',
+            "fixture", here, "--show", source, out / mode,
+        ]
+        with (out / f"{mode}.log").open("w") as log, subprocess.Popen(
+            args, env=env, stdout=log, stderr=subprocess.STDOUT
+        ) as app:
+            try:
+                for index in range(len(PAGES)):
+                    prefix = out / f"{mode}{index}"
+                    ready = prefix.with_suffix(".ready")
+                    for _ in range(200):
+                        if ready.exists():
+                            break
+                        if app.poll() is not None:
+                            raise RuntimeError(f"Check {mode}.log")
+                        time.sleep(0.05)
+                    else:
+                        raise TimeoutError(mode)
+                    time.sleep(1.5 if index == 0 else 0.6)
+                    target = prefix.with_suffix(".png")
+                    previous = None
+                    for _ in range(20):
+                        wid = subprocess.check_output([helper, str(app.pid)], text=True).strip()
+                        if not wid.isdigit() or int(wid) == 0:
+                            time.sleep(0.3)
+                            continue
+                        shot = subprocess.run(["screencapture", "-x", "-o", "-l", wid, target])
+                        if shot.returncode:
+                            time.sleep(0.3)
+                            continue
+                        frame = target.read_bytes()
+                        # PNG IHDR dimensions. macOS may briefly show a thumbnail.
+                        size = frame[16:24]
+                        if int.from_bytes(size[:4], "big") < 560 or (dimensions and dimensions != size):
+                            previous = None
+                            time.sleep(0.35)
+                            continue
+                        if previous == frame:
+                            dimensions = size
+                            break
+                        previous = frame
+                        time.sleep(0.3)
+                    else:
+                        raise RuntimeError(f"Unstable window for {prefix}")
+                    ready.unlink()
+                if app.wait(timeout=15):
+                    raise RuntimeError(f"Check {mode}.log")
+            finally:
+                if app.poll() is None:
+                    app.kill()
+        if mode in ("mapping", "embedded") and "khmer-poc: groups=1" not in (out / f"{mode}.log").read_text():
+            raise RuntimeError(f"Missing mapping trace in {mode}")
+    comparison(out)
+    for i, (start, end) in enumerate(PAGES):
+        def read(mode):
+            return (out / f"{mode}{i}.png").read_bytes()
+        if read("baseline") != read("off"):
+            raise RuntimeError(f"Disabled image differs on page {i}")
+        print(f"{start}–{end}: mapping changed stock = {read('mapping') != read('baseline')}, "
+              f"fitting changed mapping = {read('embedded') != read('mapping')}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--show":
+        show(Path(sys.argv[2]), sys.argv[3])
+    elif len(sys.argv) == 5:
+        capture(*(Path(arg).resolve() for arg in sys.argv[1:]))
+    else:
+        sys.exit("usage: corpus.py BASE_APP PATCHED_APP KTE_CORPUS NEW_OUTPUT_DIRECTORY")

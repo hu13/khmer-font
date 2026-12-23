@@ -4,6 +4,10 @@
 
 **Goal** — Fix one reproducible Khmer rendering defect at default spacing in a running Ghostty. Show which change corrected it and preserve the application's text, columns and interactions. Keep the feature opt-in.
 
+## Approved visual reference
+
+Follow the [current M2d acceptance plan](build-plan.md#approved-rendering-target). Natural advances and measured line clearance define the visual goal. The earlier column-mapping and glyph-fitting experiments below supply controls. Keep the native integration opt-in until the live terminal preserves grid behavior and passes the visual checks.
+
 ## Starting evidence
 
 The [initial trace](../integrations/ghostty/evidence/trace.txt) for `ក្រ` gives origins `[0, 0, 0]` with both mapping and forced fallback. On macOS, all four screenshot pairs from the subsequent [34-case KTE corpus](../benchmarks/results/phase-0.md#correctness) run were byte-identical at 56 × 14 cells, 18 pt and default spacing. The captures establish no visible gain. Only the three-scalar fixture was traced. We do not yet know which other runs reached Go, changed columns or hit a cache.

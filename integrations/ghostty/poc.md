@@ -55,3 +55,57 @@ integrations/ghostty/smoke.sh "$root/baseline/$exe" "$root/patched/$exe" "$root/
 The test opens four short-lived fixture windows sequentially. Increase `FIXTURE_SECONDS` for manual checks. It starts a clean zsh and a fixed [cursor probe](fixture.py), without the PTY wrapper. The probe consumes terminal cursor reports, so avoid typing until the last line appears. Compare each selection against its original UTF-8 bytes. Capture the same viewport before and after resizing.
 
 `KHMER_POC=1` enables the hook. `KHMER_POC_TRACE=1` traces only the exact three-scalar test group. With tracing enabled, `KHMER_POC_FAIL=1` supplies deliberately invalid offsets for that fixture and restores the original columns before drawing. Leave all three unset outside the test. The [patch](renderer.patch) is for this pinned native macOS experiment only.
+
+## Runtime fitting experiment
+
+The earlier screenshots above are the mapping-only control. The current patch adds a second pass for the native macOS Metal build. With `KHMER_POC=1` it measures grayscale quads at a shared shaped origin after rasterization. Their available span ends at the next shaped origin or the run boundary. The adapter calls [khmer_fit_v1](../../include/khmer.h) with pixel bounds and the grid baseline, then adjusts the new quads' bearings and draw scale. Cached textures, Unicode and cell positions are unchanged. Set `KHMER_MAPPING_ONLY=1` alongside `KHMER_POC=1` to skip fitting.
+
+[engine.Fit](../../engine/fit.go) is shared with the [CLI font builder](../../internal/cells/build.go). The CLI distributes space between outline blocks and can scale above and below the baseline separately. The native path keeps the group's internal spacing, applies one vertical scale and moves the baseline only as needed to fit. It never enlarges glyphs. The host skips vertical scales below 60% and retains original horizontal geometry for scales below 75% or shifts beyond half a cell. These provisional limits guard against squashing. The earlier single-cell prototype visibly compressed multi-cell words.
+
+Use the builds from the instructions above and the [pinned corpus](../../benchmarks/results/phase-0.md#correctness). From the repository root, on a Mac with screen recording access, run
+
+```sh
+python3 integrations/ghostty/corpus.py "$root/baseline/$exe" "$root/patched/$exe" \
+  "$KTE_CORPUS" "$root/corpus-results"
+open "$root/corpus-results/comparison.html"
+```
+
+The runner verifies the input checksum, captures only its own test windows and compares stable PNGs for stock, disabled, mapping-only and fitted rendering. It writes all captures locally. Click the enlarged image to alternate originals. Compare rows 03–04 and 14 at default spacing. Assess typographic quality separately from image differences.
+
+### Local results on macOS arm64
+
+At 18 pt with Khmer MN, 56 × 14 cells and default spacing, all four stock pages matched both disabled and mapping-only PNGs byte for byte. All four fitted pages differed. Stacks have more vertical separation in portions of rows 03–04, but rows 01 and 14 still show crowding and the baseline varies between groups. Linear filtering of scaled atlas samples can soften strokes. This experiment measures raster rectangles rather than detecting actual ink collisions. A shared shaped origin can cover multiple groups.
+
+The four-mode cursor probe and forced-error trace passed. The bundled Kantumruy Pro test font built before and after extracting the Go fitter had SHA-256 `17c0c6e45a24faab4cd775cefb74b56092af0f9e1e79207b3e062edb4356826e` in both runs. M2d remains open for reference comparison, native-reader review, interaction checks, clean rebuild and performance measurements. See the [verification plan](../../requirement/ghostty-glyph-placement.md).
+
+### Shaping and width controls
+
+Use the stock and embedded captures from the 56 × 14 run above at 2× display scale. These references assume 22 device pixels per column and Khmer MN regular at 18 pt. Check the font and grid before comparing a new run. With hb-shape (tested with HarfBuzz 14.2.1) and Swift on PATH, run from the repository root
+
+```sh
+results="$root/reference"
+mkdir "$results"
+"$root/baseline/$exe" --config-default-files=false --window-save-state=never \
+  --shell-integration=none --quit-after-last-window-closed=true \
+  --window-width=56 --window-height=14 --font-size=18 --window-inherit-font-size=false \
+  -e /bin/zsh -f -c 'exec /usr/bin/python3 -B "$@"' fixture \
+  "$PWD/integrations/ghostty/width_probe.py" "$KTE_CORPUS" "$results/widths.json"
+python3 -B integrations/ghostty/four_way.py "$KTE_CORPUS" "$root/corpus-results" "$results"
+open "$results/four-way.html"
+```
+
+The two Ghostty panels use native window captures. The offline panels use Core Graphics to draw Khmer MN. HarfBuzz shapes contiguous Khmer runs with the OpenType backend. Each width control centers the same glyphs at their original scale using either the isolated Ghostty cursor advances or the CLI table. Neither simulates every terminal behavior. The CLI control omits font generation and outline fitting. The Core Text control wraps by run and HarfBuzz wraps by group, so compare within words. Non-Khmer context uses system text drawing.
+
+On 34 samples, 103 of 104 contiguous Khmer runs matched between natural Core Text and HarfBuzz in glyph IDs, positions and advance within 0.5 device pixels. The first run in sample 14 had a different glyph. Of 277 group occurrences, 52 had different column allocations. Isolated natural advances exceeded the Ghostty allocation 67 times and the CLI allocation 31 times. These are width measurements. Actual collisions depend on ink bounds, neighboring text and line height. Cursor reports for isolated groups can differ from in-context assignments, especially orphan marks.
+
+### Natural advances with line clearance
+
+The comparison opens on samples 13–16 with natural HarfBuzz advances. After wrapping, the offline renderer measures the ascent and descent of each physical line using font bounding boxes, glyph offsets and non-Khmer context. [LineStep](../../engine/lines.go) uses the larger of the existing 48 px step and the upper line’s descent plus the lower line’s ascent and an experimental 8 px clearance. It conservatively rounds each contribution upward. The natural glyph IDs, horizontal positions and wrap points stay fixed. No newline is inserted.
+
+On the pinned font and corpus the four steps between the five visual lines of samples 13–16 were 74, 63, 71 and 73 device pixels. The optional fixed grid uses 74 px from the corpus-wide maxima. This value is specific to this font, scale and sample. With other fonts or sizes remeasure the repertoire. In a live terminal, keep row heights stable across redraws, reserve room above and below the baseline and verify scrolling, wrapping, selection and cursor behavior before adopting a new grid. The new spacing panels run in the reference renderer only.
+
+### Style and size reference checks
+
+Run `python3 -B integrations/ghostty/styles.py "$KTE_CORPUS" "$root/styles"` and open `$root/styles/styles.html`. Requires the same local Khmer MN collection, Swift, Go and hb-shape as the shaping controls. Regular and bold use faces 0 and 1. Italic variants shear the Khmer glyphs by 12 degrees about the baseline. The 1,248 px canvas reflows at group boundaries and grows vertically.
+
+The 48 reference panels cover 34 samples at 18, 24 and 32 pt, four styles per size and 2× raster scale. To allow for antialiasing the test adds two device pixels to the scaled target clearance before calling the Go engine. It checks the final raster for edge contact and separation between successive physical lines. The smallest clear gaps in the local run were 9, 12 and 16 pixels respectively. These checks cover line spacing and page bounds. They do not establish correct mark attachment within each word, mixed styles on one line or live Ghostty behavior.

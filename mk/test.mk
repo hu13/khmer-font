@@ -1,0 +1,37 @@
+FUZZTIME ?= 30s
+BENCHTIME ?= 1s
+COUNT ?= 3
+
+.PHONY: test test-engine vet fmt-check check race native verify bench fuzz corpus
+
+test: ## Run all Go tests without cached results
+	$(GO) test -count=1 ./...
+
+test-engine: ## Test the engine and screen model without cgo
+	CGO_ENABLED=0 $(GO) test -count=1 ./engine ./internal/khmer ./internal/screen
+
+vet: ## Check Go packages
+	$(GO) vet ./...
+
+fmt-check: ## Report unformatted Go source without editing it
+	@files=$$(gofmt -l .) || exit 1; test -z "$$files" || { echo "$$files"; exit 1; }
+
+check: fmt-check vet test ## Run routine Go checks
+
+race: ## Check the engine and CLI font builder for races
+	$(GO) test -race -count=1 ./engine ./internal/cells
+
+native: ## Test the C ABI and Zig consumers with Zig 0.16
+	zig fmt --check bindings/zig
+	tools/check-native.sh
+
+verify: check test-engine race native ## Run Go and native checks
+
+bench: ## Benchmark Go layout with allocation counts (COUNT and BENCHTIME)
+	$(GO) test ./engine -run '^$$' -bench . -benchmem -count=$(COUNT) -benchtime=$(BENCHTIME)
+
+fuzz: ## Fuzz the layout API for FUZZTIME (default 30s)
+	$(GO) test ./engine -run '^$$' -fuzz '^FuzzLayoutInto$$' -fuzztime=$(FUZZTIME)
+
+corpus: require-corpus ## Check segmentation against KTE_CORPUS
+	KTE_CORPUS="$$(cd "$$(dirname "$(KTE_CORPUS)")" && pwd)/$$(basename "$(KTE_CORPUS)")" $(GO) test -v -count=1 ./tools/kte-compare

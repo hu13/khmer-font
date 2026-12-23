@@ -1,0 +1,25 @@
+GHOSTTY_ZIG ?= zig
+
+.PHONY: require-host require-apps ghostty-prepare ghostty-build ghostty-smoke ghostty-capture
+
+# Native macOS experiment. Keep baseline and patched worktrees separate.
+require-host:
+	@test -n "$(HOST)" && test -f "$(HOST)/build.zig" || { echo 'Set HOST to a pinned Ghostty worktree' >&2; exit 2; }
+
+ghostty-prepare: require-host ## Apply the experimental patch to a clean disposable HOST
+	$(GHOSTTY)/prepare.sh "$(HOST)"
+
+ghostty-build: require-host ## Build HOST with GHOSTTY_ZIG and Xcode on macOS
+	cd "$(HOST)" && "$(GHOSTTY_ZIG)" build -Doptimize=ReleaseFast -Dxcframework-target=native -Demit-macos-app=false -Demit-xcframework=true
+	cd "$(HOST)/macos" && xcodebuild -target Ghostty -configuration ReleaseLocal -arch arm64
+
+require-apps:
+	@test -f "$(BASE_APP)" && test -x "$(BASE_APP)" && test -f "$(PATCHED_APP)" && test -x "$(PATCHED_APP)" || { echo 'Set BASE_APP and PATCHED_APP to Ghostty executables' >&2; exit 2; }
+
+ghostty-smoke: require-apps ## Run live cursor and fallback probes in temporary windows
+	@mkdir -p bin
+	@out=$$(mktemp -d bin/smoke.XXXXXX) && echo "Results in $$out/run" && $(GHOSTTY)/smoke.sh "$(BASE_APP)" "$(PATCHED_APP)" "$$out/run"
+
+ghostty-capture: require-apps require-corpus ## Capture test windows into a new CAPTURES directory
+	@mkdir -p "$$(dirname "$(CAPTURES)")"
+	$(PYTHON) -B $(GHOSTTY)/corpus.py "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"

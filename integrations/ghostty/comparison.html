@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Khmer spacing · Ghostty and HarfBuzz</title>
+<style>
+*{box-sizing:border-box}body{background:#11151c;color:#edf2f8;font:15px/1.45 system-ui;margin:24px auto;width:95%;max-width:1650px}
+h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.04em;margin:0}p{color:#bcc7d4;margin:.4em 0 1em}
+nav,header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+button,select{background:#212a37;color:inherit;border:1px solid #39465a;border-radius:8px;padding:7px 11px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#98ddcf}button[aria-pressed=true]{background:#9de1d2;color:#102420}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:16px 0}
+figure{margin:0}figcaption{font-size:16px;font-weight:600;margin:0 0 7px}
+img{width:100%;display:block;cursor:zoom-in;border-radius:12px}b{color:#9de1d2}
+dialog{background:#141b25;color:white;border:1px solid #47546a;border-radius:16px}
+dialog::backdrop{background:#000d}dialog img{width:auto;max-width:92vw;max-height:80vh;cursor:pointer;margin-top:12px}
+table{border-collapse:collapse;width:100%;text-align:right}td,th{padding:6px 12px;border-bottom:1px solid #2c3847}
+td:first-child,th:first-child{text-align:left}td:first-child{font-size:22px}summary{cursor:pointer}a{color:#9de1d2}
+@media(max-width:780px){main{grid-template-columns:1fr}nav{gap:12px}details{overflow:auto}}
+</style>
+<header><h1>Khmer spacing in Ghostty</h1><b>Khmer MN · 18 pt · 22 px per cell</b></header>
+<p>Choose a sample page. Click an image to enlarge it, then click again to cycle through the views.</p>
+<nav><div id="pages"></div><select aria-label="Comparison" id="mode">
+<option>Four-way comparison</option><option>Shapers · Natural Core Text vs HarfBuzz</option>
+<option>Widths · Ghostty vs CLI using HarfBuzz</option><option>Live · Stock vs embedded Ghostty</option>
+<option selected>Natural · Original vs adaptive line spacing</option>
+<option>Natural · Adaptive vs fixed line spacing</option>
+</select></nav><main></main>
+<p id="note"></p><p id="stats"></p>
+<details><summary>Inspect the measured widths of all Khmer groups</summary>
+<p>Counts include repeated groups. Stock widths come from cursor reports with ASCII guards. CLI columns come from pieces.txt. A larger advance signals spacing pressure, but the actual ink may still fit.</p>
+<table><thead><tr><th>Group</th><th>Occurrences</th><th>Natural advance</th><th>Ghostty space</th><th>CLI space</th></tr></thead><tbody></tbody></table></details>
+<dialog><header><b></b><button>Close</button></header><img alt="Enlarged view"></dialog>
+<script>
+const panels=/*PANELS*/, metrics=/*METRICS*/;
+const labels={spaced:"Natural advances · Adaptive line spacing",fixed:"Natural advances · Fixed 74 px grid",baseline:"Stock Ghostty",embedded:"Ghostty + embedded Go fitting",natural:"HarfBuzz · Natural advances",cli:"HarfBuzz · CLI columns",core:"Core Text · Natural advances",host:"HarfBuzz · Ghostty columns"};
+const layouts=[["baseline","embedded","natural","cli"],["core","natural"],["host","cli"],["baseline","embedded"],["natural","spaced"],["spaced","fixed"]];
+const notes=[
+"Top row — native Ghostty captures. Bottom row — offline HarfBuzz renders of the same text. The CLI view uses its column counts while keeping the original glyph proportions.",
+"Offline controls use the same Khmer MN face and size. Compare within words. Core Text wraps by run here, while the HarfBuzz panel wraps by group.",
+"Identical HarfBuzz glyphs and offsets on both sides. Each group is centered without scaling in its assigned space. A zero-width isolated mark can overprint the preceding space.",
+"Native captures from the same Ghostty revision, 56 × 14 cells, default spacing and CoreText / Metal.",
+"Offline HarfBuzz references. Same glyphs, x positions and wrapping. The Go engine adds room below a line when its lower marks approach the upper marks on the next line. Compare the end of row 13 and the continuation of row 14.",
+"Both references keep natural advances. The adaptive view changes each baseline distance. The fixed view uses the maximum measured ascent and descent plus an 8 px gap for every line."
+];
+const $=s=>document.querySelector(s), dialog=$("dialog");
+let page=1, current=0, active;
+function url(k){return "data:image/png;base64,"+panels[k][page]}
+function zoom(i){
+ current=i; $("dialog b").textContent=labels[active[i]]; $("dialog img").src=url(active[i]);
+ if(!dialog.open)dialog.showModal();
+}
+function render(){
+ const index=$("#mode").selectedIndex;
+ active=layouts[index]; $("main").replaceChildren();$("#note").textContent=notes[index];
+ document.querySelectorAll("#pages button").forEach((button,i)=>button.setAttribute("aria-pressed",page===i));
+ active.forEach((k,i)=>{
+  const fig=document.createElement("figure"), cap=document.createElement("figcaption"), img=new Image();
+  cap.textContent=labels[k];img.src=url(k);img.alt=labels[k];img.onclick=()=>zoom(i);fig.append(cap,img);$("main").append(fig);
+ });
+}
+["01–12  Words","13–16  Sentences","17–25  Marks","26–34  Mixed"].forEach((title,i)=>{
+ const btn=document.createElement("button");btn.textContent=title;btn.onclick=()=>{page=i;render()};$("#pages").append(btn);
+});
+$("#mode").onchange=render;$("dialog button").onclick=()=>dialog.close();$("dialog img").onclick=()=>zoom((current+1)%active.length);
+const count=k=>metrics.filter(m=>m.advance>m[k]*22).reduce((n,m)=>n+m.count,0);
+$("#stats").textContent="Across 277 group occurrences, the natural advance exceeds Ghostty’s allocation in "+count("host")+" cases and the CLI’s allocation in "+count("cli")+" cases.";
+for(const m of metrics.sort((a,b)=>(b.advance-b.host*22)-(a.advance-a.host*22))){
+ const tr=$("tbody").insertRow();
+ for(const value of [m.text,m.count,m.advance.toFixed(2)+" px",m.host*22+" px",m.cli*22+" px"])tr.insertCell().textContent=value;
+}
+render();
+</script></html>

@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khmer MN · Style and size checks</title>
+<style>
+body{background:#10141c;color:#f2f6fa;font:15px/1.5 system-ui;width:94vw;margin:2vw auto;max-width:1820px}
+h1{font-size:clamp(22px,3vw,34px);letter-spacing:-.04em;margin:0}p,small{color:#b9c5d4}
+nav,header,figcaption{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+nav{padding:12px 0;background:#10141c;position:sticky;top:0}button,select{border-radius:7px;color:inherit;background:#232c39;border:1px solid #3e4b5e;cursor:pointer;padding:7px 12px;font:inherit}
+button[aria-pressed=true]{background:#9ce3d3;color:#14232c}main{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+figure{margin:0;min-width:0}figcaption{margin:4px 0 8px;font-weight:600}small{font-weight:400}
+img{width:100%;border-radius:12px;display:block;cursor:zoom-in}dialog{color:white;background:#171d27;border:1px solid #455465;border-radius:16px}dialog img{width:auto;max-width:90vw;max-height:80vh;cursor:zoom-out;margin-top:10px}dialog::backdrop{background:#000d}
+@media(max-width:790px){main{grid-template-columns:1fr}nav{position:static}}
+</style>
+<h1>Khmer MN · Natural spacing</h1>
+<p>HarfBuzz reference renders · Adaptive line spacing · 2× scale · 1,248 px wide. Select any image to enlarge it.</p>
+<nav><div id="sizes"></div><select aria-label="Samples"><option>01–12 · Words and numbers</option><option selected>13–16 · Sentences and wrapping</option><option>17–25 · Stacks and marks</option><option>26–34 · Mixed scripts</option></select></nav>
+<main></main>
+<p>Regular and bold use Khmer MN’s native faces. Italics use a synthetic 12° slant. The gap is the smallest measured vertical separation between consecutive lines on that page.</p>
+<dialog><header><span></span><button>Close</button></header><img alt="Enlarged Khmer sample"></dialog>
+<script>
+const data=/*PANELS*/;
+const $=s=>document.querySelector(s), dlg=$("dialog");
+let size=24;
+const styles={"regular":"Regular","bold":"Bold","regular-italic":"Italic · synthetic","bold-italic":"Bold italic · synthetic"};
+function render(){
+ const n=$("select").selectedIndex;
+ $("main").replaceChildren();
+ for(const b of document.querySelectorAll("#sizes button")) b.setAttribute("aria-pressed",parseInt(b.textContent)===size);
+ for(const [key,title] of Object.entries(styles)){
+  const panel=data[size+"-"+key][n];
+  const fig=document.createElement("figure"),cap=document.createElement("figcaption"),note=document.createElement("small"),img=new Image();
+  cap.textContent=title;note.textContent=panel.gap+" px minimum gap";cap.append(note);
+  img.src="data:image/png;base64,"+panel.png;img.alt=title+" · "+size+" pt";
+  img.onclick=()=>{$("dialog img").src=img.src;$("dialog span").textContent=img.alt;dlg.showModal()};
+  fig.append(cap,img);$("main").append(fig);
+ }
+}
+for(const n of [18,24,32]){
+ const b=document.createElement("button");b.textContent=n+" pt";b.onclick=()=>{size=n;render()};$("#sizes").append(b);
+}
+$("select").onchange=render;$("dialog button").onclick=$("dialog img").onclick=()=>dlg.close();render();
+</script></html>

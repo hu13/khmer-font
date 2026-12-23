@@ -146,6 +146,23 @@ Something looks wrong? Type `khmer-font report` and
 
 ## Build
 
+Run `make help` for the full list. The root [Makefile](Makefile) includes [build](mk/build.mk), [test](mk/test.mk), [Ghostty](mk/ghostty.mk), [demo](mk/demos.mk) and [packaging](mk/artifacts.mk) targets. With GNU Make and a POSIX shell, `make` builds the CLI and `make check` runs formatting checks, vet and Go tests. The direct Go commands below also work without Make.
+
+| Target | Result |
+| --- | --- |
+| `make all` | CLI, native archive and headers under `bin/`. The archive requires cgo and a C compiler. |
+| `make verify` | Go checks, cgo-free engine tests, race detection and C and Zig smoke tests. Use Zig 0.16 for the standalone binding. |
+| `make bench` and `make fuzz FUZZTIME=30s` | Engine timings, allocation counts and a bounded layout fuzz run. |
+| `make corpus KTE_CORPUS=/path/to/khmer_corpus.json` | Compare the engine with the [pinned reference](benchmarks/results/phase-0.md). |
+| `make styles KTE_CORPUS=/path/to/khmer_corpus.json` | Render the macOS [style checks](integrations/ghostty/poc.md#style-and-size-reference-checks) under `bin/fit/styles`. |
+| `make pdf` | Export [the slides](presentation.md) to `bin/deck/presentation.pdf` with npx, Marp and Chrome. |
+| `make artifacts` | Build the PDF and package the existing offline HTML demos and slide sources in `bin/khmer-rendering.zip`. |
+| `make clean` | Remove compiled binaries, headers, PDF and ZIP. Keep captures and experiment evidence. |
+
+For the [macOS Ghostty experiment](integrations/ghostty/poc.md#reproduce), set `HOST` to a disposable worktree and `GHOSTTY_ZIG` to the absolute Zig 0.17.1 executable path. Run `make ghostty-prepare` only on the clean candidate. Run `make ghostty-build` separately in each configuration. Pass the full executable paths as `BASE_APP` and `PATCHED_APP` for `make ghostty-smoke` and `make ghostty-capture`.
+
+The capture target requires `KTE_CORPUS` and a new `CAPTURES` directory. Run the [width probe](integrations/ghostty/poc.md#shaping-and-width-controls) into `REFERENCE` before `make compare`. Override `STYLES`, `CAPTURES` and `REFERENCE` to reuse other result directories. The packaging target uses only `STYLES/styles.html` and `REFERENCE/four-way.html` from those directories.
+
 ```bash
 go build -o bin/khmer-font ./cmd/khmer-font
 ```
