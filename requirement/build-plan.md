@@ -24,6 +24,8 @@ Each phase should produce a reviewable change on the fork. The commands below de
 
 ## 3. Build the Go prototype
 
+Follow the [Go core build architecture](go-core-build-architecture.md) for package boundaries, buffer ownership and native build checks.
+
 - [ ] Implement the [Go contract](architecture.md#proposed-go-contract) in `engine/`. Share segmentation rules with the CLI while keeping the generated font table, screen model and PTY out of the archive.
 - [ ] Run shared fixtures and fuzz invalid UTF-8, offset arrays, buffer lengths and long combining sequences. Verify concurrent calls with `go test -race ./engine`.
 - [ ] Add a cgo main package in `ffi/go/` with an empty main and an exported `khmer_layout_v1`. Build a static archive for the host platform. Check its generated header against the public header.

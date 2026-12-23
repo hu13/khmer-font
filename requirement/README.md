@@ -8,6 +8,7 @@ The first milestone is a Warp prototype that displays stacked Khmer correctly wh
 | --- | --- |
 | [Rendering requirements](requirements.md) | Observable behavior, edge cases and acceptance tests |
 | [Library design](architecture.md) | Repository structure, input and output units, Go API and C ABI |
+| [Go core build architecture](go-core-build-architecture.md) | Go package extraction, native archive, host adapters and benchmark criteria |
 | [Build plan](build-plan.md) | Implementation sequence, integration points and validation |
 
 ## First experiment
