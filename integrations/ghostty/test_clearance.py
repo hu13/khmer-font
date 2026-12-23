@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from clearance import clearance, sample1_spaces, sample6_gaps, sample14_spaces
+from clearance import check_edges, clearance, sample1_spaces, sample6_gaps, sample14_spaces
 
 
 class ClearanceTest(unittest.TestCase):
@@ -40,6 +40,13 @@ class ClearanceTest(unittest.TestCase):
         self.assertEqual(sample14_spaces(images / "auto-18.png", 84, 160), [29, 25])
         with self.assertRaisesRegex(ValueError, "word boundaries"):
             sample14_spaces(images / "auto-18-before.png", 101, 194)
+
+    def test_scaled_edges_reject_crowded_word(self):
+        check_edges(6, [(40, 3), (78, 11), (108, 7), (137, 10)], 24)
+        with self.assertRaisesRegex(ValueError, "internal spacing"):
+            check_edges(6, [(64, 25), (108, 7), (137, 10)], 24)
+        with self.assertRaisesRegex(ValueError, "internal spacing"):
+            check_edges(1, [(91, 59)], 32)
 
     def test_gap(self):
         self.assertEqual(clearance(self.folder, 0, 12)["minimum_gaps"], [5] * 4)

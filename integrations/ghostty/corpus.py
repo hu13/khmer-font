@@ -32,11 +32,30 @@ def show(source, prefix):
                             for i, word in enumerate(text.split(" ")))
         return f"\033[{codes[style]}m{text}"
 
+    interaction = os.environ.get("KTE_INTERACTION") == "1"
     for page, (start, end) in enumerate(PAGES):
         text = "\033[?25l\033[2J\033[H" + "\r\n".join(
             "\033[36m%02d  \033[0m" % n + styled(rows[n - 1]["text"]) + "\033[0m"
             for n in range(start, end + 1)
         )
+        if os.environ.get("KTE_MATRIX") == "1":
+            style = tuple(codes)[page]
+            lines = [f"{n:02d}  " + styled(rows[n - 1]["text"]) + "\033[0m" for n in (1, 6, 14)]
+            text = "\033[?25l\033[2J\033[H" + "\r\n".join(lines) + "\r\nក្រ\033[9;35H"
+        if interaction:
+            word = rows[5]["text"]
+            # Keep the glyphs identical. Park the hidden cursor on another
+            # row, far right of a padded word, far right of a bare word,
+            # and finally back on the original row.
+            sample = styled(word) + "\033[0m"
+            lines = ["06  " + sample, sample, " " + sample, "X " + sample,
+                     "\033[36m" + word + "\033[0m", sample + "|", "ក្រ"]
+            text = "\033[?25l\033[2J\033[H" + "\r\n".join(lines)
+            # Move only the cursor after the first frame so we exercise
+            # row invalidation and cached shaping without repainting text.
+            if page:
+                text = ""
+            text += f"\033[{(9, 1, 2, 9)[page]};35H"
         os.write(1, text.encode())
         ready = Path(f"{prefix}{page}.ready")
         ready.touch()
@@ -99,7 +118,7 @@ dlg.querySelector('button').onclick=()=>dlg.close();
 
 
 
-def capture(base, patched, source, out, natural=False, extra_height=0, *, repeats=0, points=18, style="regular", auto=False, family=None):
+def capture(base, patched, source, out, natural=False, extra_height=0, *, repeats=0, points=18, style="regular", auto=False, family=None, interaction=False, matrix=False):
     if repeats:
         from PIL import Image, ImageChops
     out.mkdir()
@@ -123,6 +142,8 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
         if natural and mode == "embedded":
             env["KHMER_NATURAL"] = "1"
         env["KTE_LIVE_STYLE"] = style
+        env["KTE_MATRIX"] = "1" if matrix else "0"
+        env["KTE_INTERACTION"] = "1" if interaction else "0"
         if auto:
             env["KHMER_AUTO_ROWS"] = "1"
         args = [
@@ -208,6 +229,26 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
                     differences.append((run, page, boxes))
         if differences:
             raise RuntimeError(f"Decoded pixel changes {differences}")
+        if matrix:
+            from clearance import horizontal_matrix
+            report = horizontal_matrix(out, points, grid_rows)
+            (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
+            print(report)
+            return
+        if interaction:
+            for run in range(repeats):
+                with Image.open(out / f"run{run}-0.png") as first:
+                    reference = first.convert("RGB")
+                for page in range(1, len(PAGES)):
+                    with Image.open(out / f"run{run}-{page}.png") as frame:
+                        box = ImageChops.difference(reference, frame.convert("RGB")).getbbox()
+                    if box:
+                        raise RuntimeError(f"Cursor changed text on page {page}, bounds {box}")
+            from clearance import interaction_spacing
+            report = interaction_spacing(out, points, grid_rows)
+            (out / "metrics.json").write_text(json.dumps(report) + "\n")
+            print("Stable pixels with cursor on and off both test rows")
+            return
         if auto:
             from clearance import clearance
             metrics = [clearance(out, run, grid_rows) for run in range(repeats)]
@@ -257,10 +298,15 @@ if __name__ == "__main__":
         parser.add_argument("--points", type=int, choices=(18, 24, 32), default=18)
         parser.add_argument("--style", choices=("regular", "bold", "italic", "bold-italic", "mixed"), default="regular")
         parser.add_argument("--family", choices=("Khmer MN", "Khmer Sangam MN"))
+        probes = parser.add_mutually_exclusive_group()
+        probes.add_argument("--interaction", action="store_true")
+        probes.add_argument("--matrix", action="store_true")
         args = parser.parse_args()
+        if (args.interaction or args.matrix) and not (args.auto and args.repeats):
+            parser.error("live probes require --auto and --repeats")
         if (args.auto or args.family or args.points != 18 or args.style != "regular") and not args.repeats:
             parser.error("live metrics and styles require --repeats")
         if args.auto and args.extra_height:
             parser.error("automatic rows require unmodified height")
         capture(*(p.resolve() for p in args.paths), natural=args.natural or bool(args.repeats), extra_height=args.extra_height,
-                repeats=args.repeats, auto=args.auto, family=args.family, points=args.points, style=args.style)
+                repeats=args.repeats, interaction=args.interaction, matrix=args.matrix, auto=args.auto, family=args.family, points=args.points, style=args.style)

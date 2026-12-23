@@ -203,3 +203,31 @@ On the pinned macOS 2× setup, make ghostty-rows checks the three widths at 18 p
 The five groups in សក្តានុពល advance 141.03 px in the 18 pt reference. Six 22 px cells provide 132 px. The previous two-word rule skipped this run, leaving the first pair touching and an 18 px gap before នុ. A single word with multiple mapped origins can now use the same bounded leading padding. Isolated clusters retain their existing placement.
 
 On the pinned 2× Mac, make ghostty-rows reproduced all four pages twice. The [live capture](evidence/short-18.png) differs from [c8672d3](evidence/word-before.png) only on line 6. Its ink spans 138 px, matching the [HarfBuzz reference](evidence/short-reference.png). The internal gaps measure 3, 6, 5 and 6 px versus 2, 7, 4 and 7 px. The test checks every gap edge relative to the first ink column with one pixel tolerance. The word moves 10 px into the preceding padding. Cursor and selection rows still use the previous fallback.
+
+## Cursor movement and available space
+
+On macOS 27.2.1 arm64 at 2× with Ghostty 3b9972e41e76, moving the hidden cursor to column 35 on the padded sample 6 row changed pixels within (85, 21)–(235, 59) in build 8c3b33a. The old rule turned off the adjustment anywhere on the cursor row. The current patch considers the run and its reserved columns. The shape cache distinguishes preceding space, trailing space and no space. A selection or cursor intersecting the reserved range still disables the adjustment.
+
+At the end of a row with an unused next cell, a word can retain its original position and use part of that cell. Otherwise a run can shift into two plain preceding spaces. This revises the previous half-cell rule. At 32 pt a 38 px cell leaves a roughly 28 px deficit for sample 1. The experiment permits at most three quarters of a cell, keeping a quarter in reserve. Digit-led runs retain grid alignment when over budget. Foreground color, bold and italic are eligible. Non-default backgrounds and decorated starting cells are excluded. Bounds are based on advances. Check actual painted ink under [#25](https://github.com/hu13/khmer-font/issues/25).
+
+Use fresh output directories and the same executables and pinned corpus as above.
+
+```sh
+make ghostty-interaction REPEATS=2 CAPTURES=bin/live/cursor
+for pt in 18 24 32
+do
+  make ghostty-horizontal REPEATS=2 POINTS="$pt" CAPTURES="bin/live/style-$pt"
+done
+```
+
+The interaction fixture includes two leading spaces, column zero, a single leading space, an ASCII prefix, cyan text and an occupied neighbour. The last case is a fallback control. Compare the cursor frames at full resolution. The horizontal target uses one page per requested style, with samples 1, 6 and 14 on each page. It checks the start and end of each gap against the scaled regular reference within one pixel at 18 pt or three at the larger sizes. It also checks the edge before the sample 1 exclamation mark. The four SGR requests produced the same gap measurements at each size. This does not establish distinct Khmer faces. See [#24](https://github.com/hu13/khmer-font/issues/24).
+
+| Requested size | Sample 1 gap | Sample 6 internal gaps | Sample 14 gaps |
+| --- | ---: | --- | --- |
+| 18 pt | 23 | 3, 6, 5, 6 | 29, 25 |
+| 24 pt | 32 | 3, 11, 7, 10 | 39, 35 |
+| 32 pt | 41 | 6, 13, 9, 14 | 51, 44 |
+
+These measurements cover two launches per size before the digit alignment guard. They check spacing and repeatability. The [interaction issue](https://github.com/hu13/khmer-font/issues/19) stays open for live drag selection, movement through the word itself and precise copy. Selection interval tests cover the eligibility rule only.
+
+The [old cursor frame](evidence/cursor-before.png) and [new cursor fixture](evidence/cursor-18.png) show the distant-cursor and column-zero cases. In the final build moving only the hidden cursor to column 35 and back preserved every pixel. The occupied vertical bar control retained the old fallback pixels. All four 18 pt regular corpus pages also matched 8c3b33a after excluding digit-led overflow from the new three-quarter-cell rule. This preserves the old appearance of sample 34.

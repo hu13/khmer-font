@@ -96,3 +96,79 @@ def sample6_gaps(frame, top, bottom):
     ):
         raise ValueError(f"Sample 6 internal gaps {edges}, expected {reference}")
     return [end - start for start, end in edges]
+
+
+def ink_gaps(image, box, threshold=115):
+    """Return blank runs relative to the first ink column, ignoring side bearings."""
+    columns, _ = image.crop(box).point(lambda v: 255 if v > threshold else 0).getprojection()
+    ink = [i for i, value in enumerate(columns) if value]
+    if not ink:
+        raise ValueError(f"No visible ink in {box}")
+    return [(a + 1 - ink[0], b - a - 1) for a, b in zip(ink, ink[1:]) if b > a + 1]
+
+
+def horizontal_matrix(folder, points, rows):
+    """Measure word boundaries in the dedicated samples 1, 6 and 14 fixture."""
+    log = (folder / "run0-.log").read_text()
+    match = re.search(r"natural=true cell_px=(\d+) row_px=(\d+)", log)
+    if not match:
+        raise ValueError("Expected a natural-placement probe")
+    width, height = map(int, match.groups())
+    report = {}
+    for page, style in enumerate(("regular", "bold", "italic", "bold-italic")):
+        with Image.open(folder / f"run0-{page}.png") as shot:
+            image = shot.convert("L")
+        x = (image.width - 56 * width) // 2
+        y = (image.height - rows * height) // 2
+        if not (0 <= x < width / 2 and 0 <= y < height / 2):
+            raise ValueError("Unexpected grid geometry")
+        result = {}
+        for row, sample in enumerate((1, 6, 14)):
+            top = y + row * height
+            # Omit label and stop at the ASCII exclamation mark's cell.
+            right = x + (14 if sample == 1 else 56) * width
+            gaps = ink_gaps(image, (x + 3 * width, top, right, top + height))
+            if sample != 6:
+                gaps = [(start, gap) for start, gap in gaps if gap > width / 2]
+            check_edges(sample, gaps, points)
+            if sample == 1 and image.crop((right - 1, top, right, top + height)).getextrema()[1] > 115:
+                raise ValueError("Ink touches following punctuation cell")
+            result[sample] = gaps
+        report[style] = result
+    return report
+
+
+def check_edges(sample, gaps, points):
+    """Scale the regular reference to catch fallback, independently of SGR traits."""
+    edges = {
+        1: [(62, 86)],
+        6: [(30, 32), (59, 66), (81, 85), (102, 109)],
+        14: [(503, 531), (754, 779)],
+    }[sample]
+    scale = points / 18
+    # Allow an extra raster pixel for rounding the scaled reference and grid.
+    tolerance = 1 if points == 18 else 3
+    if len(gaps) != len(edges) or any(
+        abs(start - left * scale) > tolerance or abs(start + gap - right * scale) > tolerance
+        for (start, gap), (left, right) in zip(gaps, edges)
+    ):
+        raise ValueError(f"Sample {sample} at {points} pt changed internal spacing {gaps}")
+
+
+def interaction_spacing(folder, points, rows):
+    """Check padded, column zero, single space, ASCII prefix and colored text."""
+    log = (folder / "run0-.log").read_text()
+    match = re.search(r"natural=true cell_px=(\d+) row_px=(\d+)", log)
+    if not match:
+        raise ValueError("Expected a natural-placement probe")
+    width, height = map(int, match.groups())
+    with Image.open(folder / "run0-0.png") as shot:
+        image = shot.convert("L")
+    y = (image.height - rows * height) // 2
+    result = []
+    for row, left in enumerate((3, 0, 1, 2, 0)):
+        top = y + row * height
+        gaps = ink_gaps(image, (left * width, top, image.width, top + height), 100)
+        check_edges(6, gaps, points)
+        result.append(gaps)
+    return result

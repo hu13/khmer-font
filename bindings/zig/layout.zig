@@ -182,11 +182,36 @@ pub const PhrasePen = struct {
     }
 };
 
-pub fn phraseOrigin(positions: anytype, advances: anytype, indices: anytype, points: anytype, cell: f64, columns: u16, leading_padding: bool) ?f64 {
+pub const Padding = enum(u8) { none, before, after };
+
+/// Cursor columns and selection endpoints are inclusive. The shaping run
+/// uses a half-open interval. Only exclude the cells actually in use.
+pub fn availablePadding(start: usize, end: usize, side: Padding, cursor: ?usize, selection: ?[2]u16) Padding {
+    if (side == .none or end <= start) return .none;
+    const left = if (side == .before) start -| 2 else start;
+    const right = if (side == .after) end +| 1 else end;
+    if (cursor) |x| if (x >= left and x < right) return .none;
+    if (selection) |s| if (s[0] < right and s[1] >= left) return .none;
+    return side;
+}
+
+test "cursor and selection only block intersecting runs and padding" {
+    try std.testing.expect(availablePadding(4, 10, .before, 34, .{ 12, 18 }) == .before);
+    try std.testing.expect(availablePadding(4, 10, .before, 10, .{ 0, 1 }) == .before);
+    try std.testing.expect(availablePadding(4, 10, .before, 2, null) == .none);
+    try std.testing.expect(availablePadding(4, 10, .before, null, .{ 0, 2 }) == .none);
+    try std.testing.expect(availablePadding(4, 10, .before, null, .{ 9, 15 }) == .none);
+    try std.testing.expect(availablePadding(0, 6, .after, 6, null) == .none);
+    try std.testing.expect(availablePadding(0, 6, .after, 7, .{ 7, 9 }) == .after);
+    try std.testing.expect(availablePadding(0, 6, .after, null, .{ 6, 7 }) == .none);
+}
+
+pub fn phraseOrigin(positions: anytype, advances: anytype, indices: anytype, points: anytype, cell: f64, columns: u16, padding: Padding) ?f64 {
     const room = cell * @as(f64, @floatFromInt(columns));
     if (positions.len == 0 or positions.len != advances.len or positions.len != indices.len or !(room > 0 and room <= 32767)) return null;
-    // With two plain leading blanks, allow a word or two-word run to move
-    // left by at most half a cell. Never move individual marks.
+    // Keep at least a quarter cell in reserve. Integer grid widths can
+    // accumulate several pixels of rounding over a whole word.
+    const limit = @floor(cell * 0.75);
     var excess: f64 = 0;
     var separators: usize = 0;
     var pen: PhrasePen = .{};
@@ -196,15 +221,20 @@ pub fn phraseOrigin(positions: anytype, advances: anytype, indices: anytype, poi
         separators += @intFromBool(space);
         const x = pen.step(p.x, a.width, space, cell);
         const width = if (space) cell else a.width;
-        if (!(x >= 0 and a.width >= 0 and x + width <= room + cell / 2)) return null;
+        if (!(x >= 0 and a.width >= 0 and x + width <= room + limit)) return null;
         excess = @max(excess, x + width - room);
     }
     if (excess == 0) return 0;
-    if (!leading_padding or separators > 1 or @ceil(excess) > @floor(cell / 2)) return null;
+    // Keep numeric fields aligned to their grid columns (sample 34).
+    if (points[0].codepoint >= 0x17e0 and points[0].codepoint <= 0x17e9) return null;
+    if (points[points.len - 1].codepoint == ' ') return null;
+    if (padding == .none or separators > 1 or @ceil(excess) > limit) return null;
     // Moving an isolated cluster cannot improve internal spacing. Compare
     // mapped columns, since several glyphs can share the same base.
     if (separators == 0 and points[0].cluster == points[points.len - 1].cluster) return null;
-    return -@ceil(excess);
+    // A trailing blank at the end of the line lets the word keep its
+    // true origin. Never use a following printable cell.
+    return if (padding == .after) 0 else -@ceil(excess);
 }
 
 test "sample 14 shares unused advance and retains a full terminal space" {
@@ -212,8 +242,8 @@ test "sample 14 shares unused advance and retains a full terminal space" {
     const adv = [_]struct { width: f64 }{ .{ .width = 505.75 }, .{ .width = 10 }, .{ .width = 229.75 } };
     const cps = [_]struct { codepoint: u32, cluster: u32 = 0 }{ .{ .codepoint = 'ម' }, .{ .codepoint = ' ' }, .{ .codepoint = 'ន' } };
     const indices = [_]usize{ 0, 1, 2 };
-    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 36, true) == 0);
-    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 34, false) == null);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 36, .before) == 0);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 34, .none) == null);
     var pen: PhrasePen = .{};
     _ = pen.step(505.75, 10, true, 22);
     try std.testing.expectEqual(@as(f64, 527.75), pen.step(515.75, 229.75, false, 22));
@@ -224,11 +254,11 @@ test "sample 1 keeps natural word spacing only with sufficient leading padding" 
     const adv = [_]struct { width: f64 }{ .{ .width = 65.1875 }, .{ .width = 10 }, .{ .width = 142.8125 } };
     var cps = [_]struct { codepoint: u32, cluster: u32 = 0 }{ .{ .codepoint = 'ស' }, .{ .codepoint = ' ' }, .{ .codepoint = 'ព' } };
     const indices = [_]usize{ 0, 1, 2 };
-    try std.testing.expectEqual(@as(f64, -10), phraseOrigin(&pos, &adv, &indices, &cps, 22, 10, true).?);
-    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 10, false) == null);
-    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 9, true) == null);
+    try std.testing.expectEqual(@as(f64, -10), phraseOrigin(&pos, &adv, &indices, &cps, 22, 10, .before).?);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 10, .none) == null);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 9, .before) == null);
     cps[1].codepoint = 'ក';
-    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 21, 10, true) == null);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 21, 10, .before) == null);
 }
 
 test "sample 6 preserves advances between distinct clusters of a single word" {
@@ -242,8 +272,27 @@ test "sample 6 preserves advances between distinct clusters of a single word" {
         .{ .codepoint = 'ល', .cluster = 5 },
     };
     const indices = [_]usize{ 0, 1, 2, 3, 4 };
-    try std.testing.expectEqual(@as(f64, -10), phraseOrigin(&pos, &adv, &indices, &cps, 22, 6, true).?);
-    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 6, false) == null);
-    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 5, true) == null);
-    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 7, true) == 0);
+    try std.testing.expectEqual(@as(f64, -10), phraseOrigin(&pos, &adv, &indices, &cps, 22, 6, .before).?);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 6, .after) == 0);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 6, .none) == null);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 5, .before) == null);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 7, .before) == 0);
+}
+
+test "rounded 32 pt grid permits 28 px overhang but rejects 29" {
+    const positions = [_]struct { x: f64 }{ .{ .x = 0 }, .{ .x = 200 } };
+    var advances = [_]struct { width: f64 }{ .{ .width = 200 }, .{ .width = 208 } };
+    const points = [_]struct { codepoint: u32, cluster: u32 }{ .{ .codepoint = 'ស', .cluster = 0 }, .{ .codepoint = 'ល', .cluster = 9 } };
+    const indices = [_]usize{ 0, 1 };
+    try std.testing.expect(phraseOrigin(&positions, &advances, &indices, &points, 38, 10, .before) == -28);
+    advances[1].width = 209;
+    try std.testing.expect(phraseOrigin(&positions, &advances, &indices, &points, 38, 10, .before) == null);
+}
+
+test "sample 34 numeric fields do not borrow adjacent whitespace" {
+    const positions = [_]struct { x: f64 }{ .{ .x = 0 }, .{ .x = 27 }, .{ .x = 54 } };
+    const advances = [_]struct { width: f64 }{ .{ .width = 27 }, .{ .width = 27 }, .{ .width = 27 } };
+    const points = [_]struct { codepoint: u32, cluster: u32 }{ .{ .codepoint = '១', .cluster = 0 }, .{ .codepoint = '២', .cluster = 1 }, .{ .codepoint = '៣', .cluster = 2 } };
+    const indices = [_]usize{ 0, 1, 2 };
+    try std.testing.expect(phraseOrigin(&positions, &advances, &indices, &points, 22, 3, .before) == null);
 }

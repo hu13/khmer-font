@@ -37,3 +37,8 @@ STYLE ?= regular
 ghostty-rows: require-apps require-corpus ## Check automatic row metrics and repeated full-window captures (Pillow)
 	@mkdir -p "$$(dirname "$(CAPTURES)")"
 	$(PYTHON) -B $(GHOSTTY)/corpus.py --auto --repeats "$(REPEATS)" --points "$(POINTS)" --style "$(STYLE)" $(if $(FAMILY),--family "$(FAMILY)") "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"
+
+.PHONY: ghostty-interaction ghostty-horizontal
+ghostty-interaction ghostty-horizontal: require-apps require-corpus ## Check cursor stability or all four requested styles at POINTS
+	@mkdir -p "$$(dirname "$(CAPTURES)")"
+	$(PYTHON) -B $(GHOSTTY)/corpus.py --auto --repeats "$(REPEATS)" --points "$(POINTS)" $(if $(filter ghostty-interaction,$@),--interaction,--matrix) "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"

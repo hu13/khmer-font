@@ -19,17 +19,41 @@ pub fn main() void {
         positions[i].x = @floatFromInt(i * 16);
         advances[i].width = 16;
         points[i].cluster = @intCast(i);
-        points[i].codepoint = if (i == 30 or i == 44) ' ' else 'ក';
+        points[i].codepoint = 'ក';
         indices[i] = i;
     }
+    const Case = struct {
+        label: []const u8,
+        columns: u16 = 45,
+        padding: layout.Padding = .before,
+        spaces: u8 = 0,
+        expected: ?f64,
+    };
+    const cases = [_]Case{
+        .{ .label = "in bounds", .columns = 52, .spaces = 2, .expected = 0 },
+        .{ .label = "single word", .expected = -2 },
+        .{ .label = "two words", .spaces = 1, .expected = -8 },
+        .{ .label = "trailing blank", .padding = .after, .expected = 0 },
+        .{ .label = "no room", .padding = .none, .expected = null },
+        .{ .label = "too wide", .columns = 44, .expected = null },
+    };
     const iterations = 100_000;
-    for (0..5) |_| {
-        const start = now();
-        for (0..iterations) |_| {
-            std.mem.doNotOptimizeAway(&positions);
-            const ok = layout.phraseOrigin(&positions, &advances, &indices, &points, 22, 52, true);
-            std.mem.doNotOptimizeAway(ok);
+    for (cases) |case| {
+        points[30].codepoint = if (case.spaces > 0) ' ' else 'ក';
+        points[44].codepoint = if (case.spaces > 1) ' ' else 'ក';
+        if (layout.phraseOrigin(&positions, &advances, &indices, &points, 22, case.columns, case.padding) != case.expected)
+            @panic("unexpected placement");
+        std.debug.print("{s} ns/run", .{case.label});
+        for (0..5) |_| {
+            const start = now();
+            for (0..iterations) |_| {
+                std.mem.doNotOptimizeAway(&positions);
+                std.mem.doNotOptimizeAway(&points);
+                const origin = layout.phraseOrigin(&positions, &advances, &indices, &points, 22, case.columns, case.padding);
+                std.mem.doNotOptimizeAway(origin);
+            }
+            std.debug.print(" {d}", .{@divTrunc(now() - start, iterations)});
         }
-        std.debug.print("phraseOrigin 62 glyphs {d} ns/run\n", .{@divTrunc(now() - start, iterations)});
+        std.debug.print("\n", .{});
     }
 }

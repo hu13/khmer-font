@@ -113,3 +113,9 @@ Sample 14 alone missed a fallback on sample 1. Require [both word widths and the
 ## Single-word spacing
 
 The two-word condition in c8672d3 missed [sample 6](../integrations/ghostty/poc.md#sample-6-single-word). Check all four internal gaps alongside the existing sample 1 and 14 checks. Retain the half-cell limit and require multiple mapped origins for a single word. Track transitions to cursor and selection rows in [#19](https://github.com/hu13/khmer-font/issues/19) and cases without padding in [#17](https://github.com/hu13/khmer-font/issues/17).
+
+## Review follow-up on interaction and size
+
+The [cursor and style experiments](../integrations/ghostty/poc.md#cursor-movement-and-available-space) supersede the row-wide exclusion and half-cell limit described above. Keep the old sample 1, 6 and 14 screenshots as regression controls. Require distant cursor movement to preserve pixels, with unit tests for inclusive selection boundaries. Include column zero, single-space, colored and occupied-neighbour cases. Separate horizontal checks at each requested size and style from evidence of actual style selection [#24](https://github.com/hu13/khmer-font/issues/24).
+
+M2d remains open. Verify actual ink and hit targets in [#25](https://github.com/hu13/khmer-font/issues/25), intersecting cursor and selection movement in [#19](https://github.com/hu13/khmer-font/issues/19), and constrained grid behavior in [#17](https://github.com/hu13/khmer-font/issues/17). Report the distinct overflow benchmark paths separately from [live performance](https://github.com/hu13/khmer-font/issues/12).

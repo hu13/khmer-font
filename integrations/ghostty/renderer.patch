@@ -158,29 +158,30 @@ index 17a819721..8b09e2637 100644
                  self.cell_buf.appendAssumeCapacity(.{
                      .x = @intCast(cell_offset.cluster),
 diff --git a/src/font/shaper/run.zig b/src/font/shaper/run.zig
-index fb12036c4..78cf3df9d 100644
+index fb12036c4..fd85b4163 100644
 --- a/src/font/shaper/run.zig
 +++ b/src/font/shaper/run.zig
-@@ -6,6 +6,8 @@ const shape = @import("../shape.zig");
+@@ -6,6 +6,9 @@ const shape = @import("../shape.zig");
  const terminal = @import("../../terminal/main.zig");
  const autoHash = std.hash.autoHash;
  const Hasher = std.hash.Wyhash;
 +const global = @import("../../global.zig");
-+const KhmerRun = @import("khmer_layout.zig").Run;
++const khmer_layout = @import("khmer_layout.zig");
++const KhmerRun = khmer_layout.Run;
 
  /// A single text run. A text run is only valid for one Shaper instance and
  /// until the next run is created. A text run never goes across multiple
-@@ -22,6 +24,9 @@ pub const TextRun = struct {
+@@ -22,6 +25,9 @@ pub const TextRun = struct {
      /// cluster positions. This allows identical runs in different positions
      /// to share the same cache entry, improving cache efficiency.
      hash: u64,
 +    khmer_fit: bool = false,
 +    khmer_natural: bool = false,
-+    khmer_padding: bool = false,
++    khmer_padding: khmer_layout.Padding = .none,
 
      /// The offset in the row where this run started. This is added to the
      /// X position of the final shaped cells to get the absolute position
-@@ -86,6 +91,11 @@ pub const RunIterator = struct {
+@@ -86,6 +92,11 @@ pub const RunIterator = struct {
 
          // Initialize our hash for this run.
          var hasher = Hasher.init(0);
@@ -192,7 +193,7 @@ index fb12036c4..78cf3df9d 100644
 
          // Let's get our style that we'll expect for the run.
          const style: terminal.Style = if (cells[self.i].hasStyling()) styles[self.i] else .{};
-@@ -225,6 +235,18 @@ pub const RunIterator = struct {
+@@ -225,6 +236,18 @@ pub const RunIterator = struct {
              // there are additional zero-width codepoints (to form a single
              // grapheme, i.e. combining characters), we need to find a font
              // that supports all of them.
@@ -211,7 +212,7 @@ index fb12036c4..78cf3df9d 100644
              const font_info: struct {
                  idx: font.Collection.Index,
                  fallback: ?u32 = null,
-@@ -267,6 +289,31 @@ pub const RunIterator = struct {
+@@ -267,6 +290,31 @@ pub const RunIterator = struct {
              // If our fonts are not equal, then we're done with our run.
              if (font_info.idx != current_font) break;
 
@@ -243,7 +244,7 @@ index fb12036c4..78cf3df9d 100644
              // If we're a fallback character, add that and continue; we
              // don't want to add the entire grapheme.
              if (font_info.fallback) |cp| {
-@@ -295,6 +342,10 @@ pub const RunIterator = struct {
+@@ -295,6 +343,10 @@ pub const RunIterator = struct {
              }
          }
 
@@ -254,17 +255,32 @@ index fb12036c4..78cf3df9d 100644
          // Finalize our buffer
          self.hooks.finalize();
 
-@@ -304,11 +355,22 @@ pub const RunIterator = struct {
+@@ -304,11 +356,37 @@ pub const RunIterator = struct {
          // Add our font index
          autoHash(&hasher, current_font);
 
 +        const active = mapped and !bypass and !global.khmer.mapping_only;
 +        const natural = active and pure and global.khmer.natural;
-+        // Restrict optical overhang to plain padding outside interactive rows.
-+        const padding = natural and global.khmer.auto_rows and self.i >= 2 and
-+            self.opts.selection == null and self.opts.cursor_x == null and
-+            !cells[self.i].hasStyling() and plainBlank(cells, styles, self.i - 1) and plainBlank(cells, styles, self.i - 2);
-+        if (natural) autoHash(&hasher, @as(u32, if (padding) 0x4b484d53 else 0x4b484d52));
++        const padding: khmer_layout.Padding = padding: {
++            if (!natural or !global.khmer.auto_rows) break :padding .none;
++            // Font weight, slant and foreground color leave the surrounding
++            // background unchanged. Preserve decorated and inverted cells.
++            var paint = style;
++            paint.fg_color = .none;
++            paint.flags.bold = false;
++            paint.flags.italic = false;
++            if (!paint.eql(.{})) break :padding .none;
++            const side: khmer_layout.Padding = if (self.i >= 2 and
++                plainBlank(cells, styles, self.i - 1) and plainBlank(cells, styles, self.i - 2))
++                .before
++            else if (j == max and j < cells.len and cells[j].wide == .narrow and
++                cells[j].content_tag == .codepoint and cells[j].codepoint() == 0 and !cells[j].hasStyling())
++                .after
++            else
++                .none;
++            break :padding khmer_layout.availablePadding(self.i, j, side, self.opts.cursor_x, self.opts.selection);
++        };
++        if (natural) autoHash(&hasher, @as(u32, 0x4b484d52) + @backingInt(padding));
 +
          // Move our cursor. Must defer since we use self.i below.
          defer self.i = j;
@@ -277,7 +293,7 @@ index fb12036c4..78cf3df9d 100644
              .offset = @intCast(self.i),
              .cells = @intCast(j - self.i),
              .grid = self.opts.grid,
-@@ -316,6 +378,36 @@ pub const RunIterator = struct {
+@@ -316,6 +394,36 @@ pub const RunIterator = struct {
          };
      }
 
