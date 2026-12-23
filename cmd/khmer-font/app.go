@@ -486,7 +486,7 @@ func (a *app) homeMenu() error {
 	}
 	auto := "Turn on automatic joining"
 	if a.On {
-		auto = "Turn off in new windows"
+		auto = "Turn off automatic joining"
 	}
 	i, err := choose(fmt.Sprintf("khmer-font %s   %s, size %s", version, a.Font, a.Size), 0,
 		"Change font", "Change letter size", "Preview", auto, "Update", "Uninstall")

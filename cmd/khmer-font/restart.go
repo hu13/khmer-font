@@ -53,7 +53,7 @@ func detect(env func(string) string, system string) guide {
 	case program == "WezTerm":
 		return guide{"WezTerm", again("WezTerm"), addFontHint + "\n  To close windows without a question, add 'khmer-font' to skip_close_confirmation_for_processes_named."}
 	case program == "WarpTerminal":
-		return guide{"Warp", again("Warp"), "Choose Khmer Terminal from the + menu, or type: khmer-font run"}
+		return guide{"Warp", again("Warp"), "Choose Khmer Terminal from the + menu, or type: khmer-font run\n  " + addFontHint}
 	case env("KITTY_WINDOW_ID") != "":
 		return guide{"kitty", again("kitty"), "If you see boxes, add this line to kitty.conf: symbol_map U+100000-U+10FFFD " + family}
 	case env("ALACRITTY_WINDOW_ID") != "":

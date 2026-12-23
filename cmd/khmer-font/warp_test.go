@@ -34,3 +34,31 @@ func TestWarpTab(t *testing.T) {
 		t.Fatal("modified the user's tab")
 	}
 }
+
+func TestWarpDirIsFile(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "warp")
+	must(t, os.WriteFile(dir, []byte("keep"), 0o600))
+	if err := installWarpTab(dir); err == nil {
+		t.Fatal("expected an error when the Warp folder is a file")
+	}
+	if string(read(t, dir)) != "keep" {
+		t.Fatal("replaced the user's file")
+	}
+}
+
+func TestUnreadableWarpTab(t *testing.T) {
+	dir := t.TempDir()
+	must(t, installWarpTab(dir))
+	path := warpTabPath(dir)
+	must(t, os.Chmod(path, 0))
+	t.Cleanup(func() { must(t, os.Chmod(path, 0o600)) })
+	if _, err := os.ReadFile(path); err == nil {
+		t.Skip("this account can still read the tab")
+	}
+	if err := removeWarpTab(dir); !os.IsPermission(err) {
+		t.Fatalf("expected a permission error, got %v", err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("unreadable tab should be kept: %v", err)
+	}
+}
