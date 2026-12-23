@@ -185,7 +185,7 @@ pub const PhrasePen = struct {
 pub fn phraseOrigin(positions: anytype, advances: anytype, indices: anytype, points: anytype, cell: f64, columns: u16, leading_padding: bool) ?f64 {
     const room = cell * @as(f64, @floatFromInt(columns));
     if (positions.len == 0 or positions.len != advances.len or positions.len != indices.len or !(room > 0 and room <= 32767)) return null;
-    // With two plain leading blanks, allow a two-word run to move
+    // With two plain leading blanks, allow a word or two-word run to move
     // left by at most half a cell. Never move individual marks.
     var excess: f64 = 0;
     var separators: usize = 0;
@@ -200,14 +200,17 @@ pub fn phraseOrigin(positions: anytype, advances: anytype, indices: anytype, poi
         excess = @max(excess, x + width - room);
     }
     if (excess == 0) return 0;
-    if (!leading_padding or separators != 1 or @ceil(excess) > @floor(cell / 2)) return null;
+    if (!leading_padding or separators > 1 or @ceil(excess) > @floor(cell / 2)) return null;
+    // Moving an isolated cluster cannot improve internal spacing. Compare
+    // mapped columns, since several glyphs can share the same base.
+    if (separators == 0 and points[0].cluster == points[points.len - 1].cluster) return null;
     return -@ceil(excess);
 }
 
 test "sample 14 shares unused advance and retains a full terminal space" {
     const pos = [_]struct { x: f64 }{ .{ .x = 0 }, .{ .x = 505.75 }, .{ .x = 515.75 } };
     const adv = [_]struct { width: f64 }{ .{ .width = 505.75 }, .{ .width = 10 }, .{ .width = 229.75 } };
-    const cps = [_]struct { codepoint: u32 }{ .{ .codepoint = 'ម' }, .{ .codepoint = ' ' }, .{ .codepoint = 'ន' } };
+    const cps = [_]struct { codepoint: u32, cluster: u32 = 0 }{ .{ .codepoint = 'ម' }, .{ .codepoint = ' ' }, .{ .codepoint = 'ន' } };
     const indices = [_]usize{ 0, 1, 2 };
     try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 36, true) == 0);
     try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 34, false) == null);
@@ -219,11 +222,28 @@ test "sample 14 shares unused advance and retains a full terminal space" {
 test "sample 1 keeps natural word spacing only with sufficient leading padding" {
     const pos = [_]struct { x: f64 }{ .{ .x = 0 }, .{ .x = 65.1875 }, .{ .x = 75.1875 } };
     const adv = [_]struct { width: f64 }{ .{ .width = 65.1875 }, .{ .width = 10 }, .{ .width = 142.8125 } };
-    var cps = [_]struct { codepoint: u32 }{ .{ .codepoint = 'ស' }, .{ .codepoint = ' ' }, .{ .codepoint = 'ព' } };
+    var cps = [_]struct { codepoint: u32, cluster: u32 = 0 }{ .{ .codepoint = 'ស' }, .{ .codepoint = ' ' }, .{ .codepoint = 'ព' } };
     const indices = [_]usize{ 0, 1, 2 };
     try std.testing.expectEqual(@as(f64, -10), phraseOrigin(&pos, &adv, &indices, &cps, 22, 10, true).?);
     try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 10, false) == null);
     try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 9, true) == null);
     cps[1].codepoint = 'ក';
     try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 21, 10, true) == null);
+}
+
+test "sample 6 preserves advances between distinct clusters of a single word" {
+    const pos = [_]struct { x: f64 }{ .{ .x = 0 }, .{ .x = 32.59375 }, .{ .x = 65.1875 }, .{ .x = 86.8125 }, .{ .x = 108.4375 } };
+    const adv = [_]struct { width: f64 }{ .{ .width = 32.59375 }, .{ .width = 32.59375 }, .{ .width = 21.625 }, .{ .width = 21.625 }, .{ .width = 32.59375 } };
+    const cps = [_]struct { codepoint: u32, cluster: u32 }{
+        .{ .codepoint = 'ស', .cluster = 0 },
+        .{ .codepoint = 'ក', .cluster = 1 },
+        .{ .codepoint = 'ន', .cluster = 3 },
+        .{ .codepoint = 'ព', .cluster = 4 },
+        .{ .codepoint = 'ល', .cluster = 5 },
+    };
+    const indices = [_]usize{ 0, 1, 2, 3, 4 };
+    try std.testing.expectEqual(@as(f64, -10), phraseOrigin(&pos, &adv, &indices, &cps, 22, 6, true).?);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 6, false) == null);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 5, true) == null);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 7, true) == 0);
 }

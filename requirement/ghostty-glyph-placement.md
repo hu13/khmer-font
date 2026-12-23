@@ -109,3 +109,7 @@ The earlier repeated 93 px grid passed vertical checks despite visibly wrong wor
 ## Short phrases with insufficient columns
 
 Sample 14 alone missed a fallback on sample 1. Require [both word widths and the separator](../integrations/ghostty/poc.md#sample-1-short-phrase) in the 18 pt regular check. The bounded shift into leading whitespace is opt-in. Verify that cursor and selection movement does not cause jumps under [#19](https://github.com/hu13/khmer-font/issues/19). Unpadded phrases and general width allocation remain under [#17](https://github.com/hu13/khmer-font/issues/17).
+
+## Single-word spacing
+
+The two-word condition in c8672d3 missed [sample 6](../integrations/ghostty/poc.md#sample-6-single-word). Check all four internal gaps alongside the existing sample 1 and 14 checks. Retain the half-cell limit and require multiple mapped origins for a single word. Track transitions to cursor and selection rows in [#19](https://github.com/hu13/khmer-font/issues/19) and cases without padding in [#17](https://github.com/hu13/khmer-font/issues/17).

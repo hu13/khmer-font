@@ -9,3 +9,5 @@ zig run -O ReleaseFast -lc --dep khmer-c -Mroot=bindings/zig/phrase_bench.zig -M
 ```
 
 With the leading padding check, the same five-sample benchmark measured 64, 65, 71, 63 and 63 ns per run, median 64 ns. This is a synthetic check of the common in-bounds path only.
+
+After extending padding to single words with multiple origins, the same synthetic benchmark measured 61, 62, 62, 62 and 62 ns per run, median 62 ns.

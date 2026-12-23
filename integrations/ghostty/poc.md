@@ -196,4 +196,10 @@ At 18 pt, សួស្តី ពិភពលោក requires 230 px including a 2
 
 The opt-in automatic mode allows a two-word run to shift left by the minimum whole pixels required, up to half a cell. It requires two preceding plain spaces, permits a foreground color on those spaces, and excludes cursor and selection rows. It includes padding eligibility in the shape cache key. Here the first ink column moves left by 10 px. The ASCII exclamation mark stays fixed. This changes the left margin. Unpadded text still falls back.
 
-On the pinned macOS 2× setup, make ghostty-rows checks the three widths at 18 pt with one pixel tolerance using luminance above 115. Two launches matched across all four pages. Against 8f88a85 only sample 1 differed. Test cursor and selection transitions under [#19](https://github.com/hu13/khmer-font/issues/19) before general use.
+On the pinned macOS 2× setup, make ghostty-rows checks the three widths at 18 pt with one pixel tolerance using luminance above 115. Two launches matched across all four pages. At c8672d3 only sample 1 differed from 8f88a85. Test cursor and selection transitions under [#19](https://github.com/hu13/khmer-font/issues/19) before general use.
+
+## Sample 6 single word
+
+The five groups in សក្តានុពល advance 141.03 px in the 18 pt reference. Six 22 px cells provide 132 px. The previous two-word rule skipped this run, leaving the first pair touching and an 18 px gap before នុ. A single word with multiple mapped origins can now use the same bounded leading padding. Isolated clusters retain their existing placement.
+
+On the pinned 2× Mac, make ghostty-rows reproduced all four pages twice. The [live capture](evidence/short-18.png) differs from [c8672d3](evidence/word-before.png) only on line 6. Its ink spans 138 px, matching the [HarfBuzz reference](evidence/short-reference.png). The internal gaps measure 3, 6, 5 and 6 px versus 2, 7, 4 and 7 px. The test checks every gap edge relative to the first ink column with one pixel tolerance. The word moves 10 px into the preceding padding. Cursor and selection rows still use the previous fallback.

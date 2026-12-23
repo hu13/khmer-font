@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from clearance import clearance, sample1_spaces, sample14_spaces
+from clearance import clearance, sample1_spaces, sample6_gaps, sample14_spaces
 
 
 class ClearanceTest(unittest.TestCase):
@@ -26,6 +26,13 @@ class ClearanceTest(unittest.TestCase):
         self.assertEqual(sample1_spaces(images / "short-18.png", 8, 84, 315), [63, 23, 139])
         with self.assertRaisesRegex(ValueError, "word, gap"):
             sample1_spaces(images / "short-before.png", 8, 84, 315)
+
+    def test_single_word(self):
+        images = Path(__file__).parent / "evidence"
+        self.assertEqual(sample6_gaps(images / "short-reference.png", 352, 400), [2, 7, 4, 7])
+        self.assertEqual(sample6_gaps(images / "short-18.png", 388, 464), [3, 6, 5, 6])
+        with self.assertRaisesRegex(ValueError, "internal gaps"):
+            sample6_gaps(images / "word-before.png", 388, 464)
 
     def test_word_spacing(self):
         images = Path(__file__).parent / "evidence"

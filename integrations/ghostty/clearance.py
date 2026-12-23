@@ -77,3 +77,22 @@ def sample1_spaces(frame, top, bottom, punctuation):
     if any(abs(actual - expected) > 1 for actual, expected in zip(spans, [62, 24, 139])):
         raise ValueError(f"Sample 1 word, gap, word widths {spans} differ from HarfBuzz")
     return spans
+
+
+def sample6_gaps(frame, top, bottom):
+    """Check the five ink groups of សក្តានុពល in the regular 18 pt fixture."""
+    with Image.open(frame) as shot:
+        band = shot.convert("L").crop((75, top, 340, bottom))
+    cols = [x for x in range(band.width)
+            if band.crop((x, 0, x + 1, band.height)).getextrema()[1] > 115]
+    edges = [(a + 1 - cols[0], b - cols[0])
+             for a, b in zip(cols, cols[1:]) if b > a + 1]
+    # Check each edge relative to the first visible pixel. Total word width
+    # alone missed the touching first pair and the extra space before នុ.
+    reference = [(30, 32), (59, 66), (81, 85), (102, 109)]
+    if len(edges) != len(reference) or any(
+        abs(x - y) > 1 for pair, expected in zip(edges, reference)
+        for x, y in zip(pair, expected)
+    ):
+        raise ValueError(f"Sample 6 internal gaps {edges}, expected {reference}")
+    return [end - start for start, end in edges]

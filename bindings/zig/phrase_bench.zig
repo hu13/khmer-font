@@ -13,11 +13,12 @@ pub fn main() void {
     const count = 62;
     var positions: [count]struct { x: f64 } = undefined;
     var advances: [count]struct { width: f64 } = undefined;
-    var points: [count]struct { codepoint: u32 } = undefined;
+    var points: [count]struct { codepoint: u32, cluster: u32 } = undefined;
     var indices: [count]usize = undefined;
     for (0..count) |i| {
         positions[i].x = @floatFromInt(i * 16);
         advances[i].width = 16;
+        points[i].cluster = @intCast(i);
         points[i].codepoint = if (i == 30 or i == 44) ' ' else 'ក';
         indices[i] = i;
     }
