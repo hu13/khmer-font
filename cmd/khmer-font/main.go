@@ -21,7 +21,7 @@ const usage = `khmer-font: joined Khmer in your terminal
   khmer-font add FILE [BOLD]  use your own TTF or OTF font
   khmer-font size [size]      small, normal or large Khmer letters
   khmer-font preview [text]   see the current font
-  khmer-font on | off         join Khmer in every new window, or not
+  khmer-font on | off         enable or disable automatic joining
   khmer-font run [command]    join Khmer in this window only
   khmer-font copy             repair Khmer text you copied with the mouse
   khmer-font decode           repair text from a pipe or file: khmer-font decode < file

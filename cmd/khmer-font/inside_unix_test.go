@@ -85,6 +85,12 @@ func TestStartsInTheRightWindows(t *testing.T) {
 			}
 		})
 	}
+	t.Run("Warp finishes startup before explicit joining", func(t *testing.T) {
+		all := startWindow(t, program, []string{"TERM_PROGRAM=WarpTerminal"}, "echo active-${KHMER_FONT_ACTIVE:-no}", "'"+program+"' run /bin/echo ខ្មែរ")
+		if !strings.Contains(all, "active-no") || !joined(all) {
+			t.Errorf("expected only the explicit command to join Khmer: %q", all)
+		}
+	})
 	t.Run("a shell inside a shell", func(t *testing.T) {
 		all := startWindow(t, program, nil, "'"+program+"' status | grep here", "bash --rcfile $HOME/rc -i", "'"+program+"' run; echo code-$?", say)
 		if !strings.Contains(all, "true") || !strings.Contains(all, "already on") || !joined(all) {

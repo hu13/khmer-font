@@ -45,7 +45,7 @@ No administrator rights are needed. The download is checked before it runs.
 | `khmer-font add FILE [BOLD]` | use your own TTF or OTF font |
 | `khmer-font size [size]` | `small`, `normal` or `large` Khmer letters |
 | `khmer-font preview [text]` | see the current font |
-| `khmer-font on`, `off` | join Khmer in every new window, or not |
+| `khmer-font on`, `off` | enable or disable automatic joining in supported terminals |
 | `khmer-font run [command]` | join Khmer in this window only |
 | `khmer-font copy` | repair Khmer text you copied with the mouse |
 | `khmer-font decode` | repair text from a pipe or file: `khmer-font decode < copied.txt` |
@@ -60,6 +60,20 @@ Popular ones such as Kantumruy Pro, Siemreap, Noto Sans Khmer and Khmer OS Syste
 first. Type to search:
 
 ![The font menu with a preview of each Khmer font](docs/fonts.png)
+
+### Warp
+
+Open the **+** menu and choose **Khmer Terminal**. This tab runs `khmer-font run`
+after Warp finishes starting your shell. In an ordinary tab you can type
+`khmer-font run` yourself. Type `exit` to return to Warp's original shell.
+
+Warp needs your startup file to finish before the pane is ready. The shell
+startup block skips Warp even with `khmer-font on`. The dedicated tab remains
+available with `khmer-font off`.
+
+If you installed Warp Stable later, open Warp once and run `khmer-font setup`
+to add the tab. Run setup from another terminal if an older startup block
+is preventing Warp from opening.
 
 ### Restart after changing the font or size
 
@@ -102,7 +116,11 @@ cause that question. It still comes when something else is running, so no work i
 | VS Code | the font is added to `terminal.integrated.fontFamily` |
 
 The first version of every changed settings file is kept as `<file>.before-khmer-font`.
-`khmer-font uninstall` undoes all of it.
+When Warp Stable's data folder exists, setup adds `tab_configs/khmer-terminal.toml`
+there. It leaves an existing file alone. Uninstall removes the tab only if its
+contents still match the generated file.
+
+`khmer-font uninstall` undoes the installation.
 
 ### Copy real Khmer in kitty
 
@@ -127,7 +145,8 @@ select.
 | xterm and the Linux text console | cannot use a second font; khmer-font stays off there |
 | Shells: zsh, bash, fish | work |
 | Windows 11 and Server, PowerShell 5 and 7 | install, joining and typing pass automatic tests; nobody looked at it on a real screen yet |
-| iTerm2, Ghostty, WezTerm, Warp | not checked |
+| Warp | Khmer Terminal tab tested on macOS with Khmer Cells Code. Other fonts and platforms unverified |
+| iTerm2, Ghostty, WezTerm | not checked |
 
 ![Khmer in GNOME Terminal, Konsole, Xfce Terminal, kitty and Alacritty on Linux](docs/linux.png)
 
