@@ -2,6 +2,8 @@
 
 [Overview](README.md) · [Requirements](requirements.md) · [Build plan](build-plan.md)
 
+See [Seamless integration](seamless-integration-architecture.md) for the public language APIs, automatic linking and compatibility policy.
+
 ## Ownership
 
 The host owns terminal state, row breaks, style, font selection, shaping, glyph caching and drawing. The proposed Go package identifies Khmer groups and maps their UTF-8 ranges to the cells already allocated by the host. Go callers import the package directly. Warp (Rust) and Ghostty (Zig) call the same versioned C ABI through a thin cgo adapter.

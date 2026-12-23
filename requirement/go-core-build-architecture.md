@@ -84,6 +84,10 @@ The archive build produces `build/libkhmer.a` and a generated `build/libkhmer.h`
 - In Warp, call the adapter before splitting shaping runs. Test both programming-ligature settings. In Ghostty, verify run boundaries before dispatching to HarfBuzz or CoreText. Keep a feature switch for rollback in each host.
 - Browser terminals need a separate JavaScript or WebAssembly integration. The native archive covers only hosts that can link it.
 
+## From archive to consumer package
+
+The archive command is for package producers and explicit source builds. Follow the [distribution and compatibility policy](seamless-integration-architecture.md#distribution-and-compatibility) to deliver the Rust, Zig and CMake packages. Test the packaged versions without Go installed before marking any binary target supported.
+
 ## Benchmark decision
 
 Measure pure Go, the native call including mapping, and complete frames separately. Run `go test ./engine -run '^$' -bench . -benchmem -count 10` for Go allocations and throughput. Collect individual native-call and frame timings in the host harness for percentiles. Go benchmark averages alone cannot establish p95.
@@ -95,6 +99,7 @@ Measure pure Go, the native call including mapping, and complete frames separate
 | Dense 120-column Khmer row | Native call p95 below 50 µs |
 | 40-row redraw | Increase in p95 frame time below 2 ms with the feature enabled |
 | Packaging | Prefer less than 2 MiB added to the stripped host binary |
+| Integration | Pass [I1–I7](seamless-integration-architecture.md#consumer-acceptance-tests) for each claimed host and target |
 | Correctness | Pass all shared fixtures and [R1–R7](requirements.md#release-criteria-for-the-first-native-integration) |
 
 These targets are provisional. Follow the [measurement protocol](build-plan.md#5-decide-whether-to-keep-go) and record a decision for each host. Keep Go when it passes. If costs come from buffer churn or excessive calls, reuse buffers and batch work before retesting. If the renderer dominates, fix the host path. Compare a Rust implementation behind the same ABI only if Go-specific costs persist or a host cannot accept the runtime or build dependencies. Leave untested hosts undecided.

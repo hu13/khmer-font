@@ -14,6 +14,10 @@
 | R6 | Fail safely. | For inconsistent offsets, unavailable fonts or unsupported boundaries, use host rendering for the affected run. No crashes, lost text, unbounded retries or writes beyond output capacity. |
 | R7 | Keep the existing CLI usable independently. | Run the Go test suite without Rust installed. Run native tests without the wrapper or Khmer Cells installed. |
 
+## Integration requirements
+
+For each supported binary target, require the [consumer acceptance tests I1–I7](seamless-integration-architecture.md#consumer-acceptance-tests) alongside R1–R7. A user of the host should need no shell changes or runtime configuration. A developer integrating the package should only declare the dependency, register the module where required and adapt the existing renderer to consume spans. Record source-build prerequisites separately.
+
 ## Minimum fixture set
 
 | Input | Check |
