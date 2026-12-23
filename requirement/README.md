@@ -1,0 +1,21 @@
+# Embedding Khmer layout in terminal renderers
+
+**Status** — Proposed design. The existing Go CLI remains the supported implementation.
+
+The first milestone is a Warp prototype that displays stacked Khmer correctly while preserving the terminal's original Unicode, cursor positions and selection. Use that prototype to determine which layout rules need to be shared with Ghostty.
+
+| Document | What it covers |
+| --- | --- |
+| [Rendering requirements](requirements.md) | Observable behavior, edge cases and acceptance tests |
+| [Library design](architecture.md) | Repository structure, input and output units, Rust and C boundaries |
+| [Build plan](build-plan.md) | Implementation sequence, integration points and validation |
+
+## First experiment
+
+Render `Aក្រB` in Warp with a Khmer-capable font. Record each scalar's source cell, the shaping run boundaries, the resulting glyph positions and the column occupied by `B`. Compare the ordinary renderer with a version that keeps the Khmer sequence in one shaping run. Repeat with programming ligatures disabled.
+
+If the grid already lost a scalar before rendering, fix the host's input path first. If native shaping alone solves the issue, keep the library limited to the mapping and segmentation that the hosts actually need.
+
+## Scope
+
+The embedded path receives decoded text from the host. It does not launch a shell, handle terminal escape sequences, install fonts or modify shell configuration. Existing wrapper users keep their current installation and generated fonts. Changes to terminal width rules and replacement of the Go implementation are separate decisions.
