@@ -26,38 +26,71 @@ index 689e1dde9..6b3dcc43b 100644
      try translate_c.addImportToModule(b, "locale-c", step.root_module, .{
          .source = .{ .file = b.path("src/os/locale.c") },
          .target = target,
+diff --git a/src/font/shaper/coretext.zig b/src/font/shaper/coretext.zig
+index 17a819721..d6e3db61e 100644
+--- a/src/font/shaper/coretext.zig
++++ b/src/font/shaper/coretext.zig
+@@ -425,6 +425,15 @@ pub const Shaper = struct {
+             assert(glyphs.len == positions.len);
+             assert(glyphs.len == indices.len);
+
++            // On a shape-cache miss, preserve the native pen within a
++            // compatible Khmer run. Never borrow the following cell.
++            const cell_px: f64 = @floatFromInt(run.grid.metrics.cell_width);
++            const natural = run.khmer_natural and runs.getCount() == 1 and !status.right_to_left and
++                @import("khmer_layout.zig").fitsRun(positions, advances, cell_px, run.cells);
++            if (run.khmer_natural and global.khmer.trace and state.codepoints.items.len == 3 and
++                state.codepoints.items[0].codepoint == 0x1780 and state.codepoints.items[1].codepoint == 0x17d2 and state.codepoints.items[2].codepoint == 0x179a)
++                std.log.info("khmer-poc: natural={} cell_px={d} row_px={d}", .{ natural, cell_px, run.grid.metrics.cell_height });
++
+             for (
+                 glyphs,
+                 advances,
+@@ -499,7 +508,8 @@ pub const Shaper = struct {
+                 // For debugging positions, turn this on:
+                 //try self.debugPositions(alloc, run_offset, run_offset_y, cell_offset, cell_offset_y, position, index);
+
+-                const x_offset = position.x - cell_offset.x;
++                const anchor = if (natural) @as(f64, @floatFromInt(cell_offset.cluster)) * cell_px else cell_offset.x;
++                const x_offset = position.x - anchor;
+
+                 self.cell_buf.appendAssumeCapacity(.{
+                     .x = @intCast(cell_offset.cluster),
 diff --git a/src/font/shaper/run.zig b/src/font/shaper/run.zig
-index fb12036c4..3f13c04b3 100644
+index fb12036c4..1dddd1909 100644
 --- a/src/font/shaper/run.zig
 +++ b/src/font/shaper/run.zig
-@@ -6,6 +6,7 @@ const shape = @import("../shape.zig");
+@@ -6,6 +6,8 @@ const shape = @import("../shape.zig");
  const terminal = @import("../../terminal/main.zig");
  const autoHash = std.hash.autoHash;
  const Hasher = std.hash.Wyhash;
++const global = @import("../../global.zig");
 +const KhmerRun = @import("khmer_layout.zig").Run;
 
  /// A single text run. A text run is only valid for one Shaper instance and
  /// until the next run is created. A text run never goes across multiple
-@@ -22,6 +23,7 @@ pub const TextRun = struct {
+@@ -22,6 +24,8 @@ pub const TextRun = struct {
      /// cluster positions. This allows identical runs in different positions
      /// to share the same cache entry, improving cache efficiency.
      hash: u64,
 +    khmer_fit: bool = false,
++    khmer_natural: bool = false,
 
      /// The offset in the row where this run started. This is added to the
      /// X position of the final shaped cells to get the absolute position
-@@ -86,6 +88,10 @@ pub const RunIterator = struct {
+@@ -86,6 +90,11 @@ pub const RunIterator = struct {
 
          // Initialize our hash for this run.
          var hasher = Hasher.init(0);
 +        var pending: KhmerRun = .{};
 +        var pending_end: u32 = 0;
-+        var bypass = false;
++        var bypass = !global.khmer.enabled;
++        var pure = true;
 +        var mapped = false;
 
          // Let's get our style that we'll expect for the run.
          const style: terminal.Style = if (cells[self.i].hasStyling()) styles[self.i] else .{};
-@@ -267,6 +273,34 @@ pub const RunIterator = struct {
+@@ -267,6 +276,31 @@ pub const RunIterator = struct {
              // If our fonts are not equal, then we're done with our run.
              if (font_info.idx != current_font) break;
 
@@ -68,11 +101,7 @@ index fb12036c4..3f13c04b3 100644
 +                (cp0 >= 0x19E0 and cp0 <= 0x19FF);
 +            if (!bypass and is_khmer and font_info.fallback == null) {
 +                const extra = if (cell.hasGrapheme()) graphemes[j] else &[_]u21{};
-+                if (pending.count == 0) {
-+                    const setting = std.posix.system.getenv("KHMER_POC");
-+                    bypass = setting == null or setting.?[0] != '1';
-+                }
-+                if (!bypass and extra.len < KhmerRun.limit - pending.count) {
++                if (extra.len < KhmerRun.limit - pending.count) {
 +                    // The iterator skips spacer tails. Count the leading cell's
 +                    // full width, even for a multi-scalar wide grapheme.
 +                    pending_end = @intCast(cluster + cell.gridWidth());
@@ -85,6 +114,7 @@ index fb12036c4..3f13c04b3 100644
 +                // Never split an oversized cluster. Replay the original columns.
 +                bypass = true;
 +            }
++            pure = false;
 +            if (pending.count > 0) {
 +                if (try self.flushKhmer(&hasher, &pending, pending_end, bypass)) mapped = true else bypass = true;
 +            }
@@ -103,23 +133,33 @@ index fb12036c4..3f13c04b3 100644
          // Finalize our buffer
          self.hooks.finalize();
 
-@@ -309,6 +347,7 @@ pub const RunIterator = struct {
+@@ -304,11 +342,17 @@ pub const RunIterator = struct {
+         // Add our font index
+         autoHash(&hasher, current_font);
+
++        const active = mapped and !bypass and !global.khmer.mapping_only;
++        const natural = active and pure and global.khmer.natural;
++        if (natural) autoHash(&hasher, @as(u32, 0x4b484d52));
++
+         // Move our cursor. Must defer since we use self.i below.
+         defer self.i = j;
 
          return .{
              .hash = hasher.final(),
-+            .khmer_fit = mapped and !bypass and std.posix.system.getenv("KHMER_MAPPING_ONLY") == null,
++            .khmer_fit = active and !global.khmer.natural,
++            .khmer_natural = natural,
              .offset = @intCast(self.i),
              .cells = @intCast(j - self.i),
              .grid = self.opts.grid,
-@@ -316,6 +355,26 @@ pub const RunIterator = struct {
+@@ -316,6 +360,26 @@ pub const RunIterator = struct {
          };
      }
 
 +    fn flushKhmer(self: *RunIterator, hasher: anytype, run: *KhmerRun, end: u32, bypass: bool) !bool {
 +        const count = run.count;
-+        const trace = std.posix.system.getenv("KHMER_POC_TRACE") != null and
++        const trace = global.khmer.trace and
 +            std.mem.eql(u21, run.points[0..count], &.{ 0x1780, 0x17D2, 0x179A });
-+        const fail = trace and std.posix.system.getenv("KHMER_POC_FAIL") != null;
++        const fail = trace and global.khmer.fail;
 +        if (trace) std.log.info("khmer-poc: mapping scalars={d} forced_error={}", .{ count, fail });
 +        const saved = run.columns[count - 1];
 +        if (fail) run.columns[count - 1] = end + 1;
@@ -138,8 +178,42 @@ index fb12036c4..3f13c04b3 100644
      fn addCodepoint(self: *RunIterator, hasher: anytype, cp: u32, cluster: u32) !void {
          autoHash(hasher, cp);
          autoHash(hasher, cluster);
+diff --git a/src/global.zig b/src/global.zig
+index 8b0612ee7..90e1de8c6 100644
+--- a/src/global.zig
++++ b/src/global.zig
+@@ -51,8 +51,29 @@ pub const InitOpts = union(enum) {
+     },
+ };
+
++// Read the prototype flags once, before any render threads start.
++pub var khmer: struct {
++    enabled: bool = false,
++    natural: bool = false,
++    mapping_only: bool = false,
++    trace: bool = false,
++    fail: bool = false,
++} = .{};
++
++fn khmerFlag(key: [*:0]const u8) bool {
++    const value = std.posix.system.getenv(key) orelse return false;
++    return std.mem.eql(u8, std.mem.span(value), "1");
++}
++
+ /// Initialize the global state.
+ pub fn init(opts: InitOpts) !void {
++    khmer = .{
++        .enabled = khmerFlag("KHMER_POC"),
++        .natural = khmerFlag("KHMER_NATURAL"),
++        .mapping_only = khmerFlag("KHMER_MAPPING_ONLY"),
++        .trace = khmerFlag("KHMER_POC_TRACE"),
++        .fail = khmerFlag("KHMER_POC_FAIL"),
++    };
+     // Initialize ourself to nothing so we don't have any extra state.
+     // IMPORTANT: this MUST be initialized before any log output because
+     // the log function uses the global state.
 diff --git a/src/renderer/generic.zig b/src/renderer/generic.zig
-index 8b44ba1af..b3cdf10c5 100644
+index 8b44ba1af..2cc67ef19 100644
 --- a/src/renderer/generic.zig
 +++ b/src/renderer/generic.zig
 @@ -3333,6 +3333,8 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
@@ -162,7 +236,7 @@ index 8b44ba1af..b3cdf10c5 100644
                              );
                          };
                      }
-+                    if (run.khmer_fit and complete and cell.codepoint() >= 0x1780 and cell.codepoint() <= 0x17ff) {
++                    if (@hasField(shaderpkg.CellText, "fit_x") and run.khmer_fit and complete and cell.codepoint() >= 0x1780 and cell.codepoint() <= 0x17ff) {
 +                        const quads = self.cells.fg_rows[y + 1].items[first_quad..];
 +                        // CoreText may emit several cells of ink at one origin.
 +                        // Stop at the next shaped origin, or at the run boundary.

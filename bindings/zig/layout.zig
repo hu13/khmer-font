@@ -124,3 +124,25 @@ test "runtime fit keeps a shared transform for the whole raster group" {
     try std.testing.expectEqual(@as(f32, 1.5), fit.dx);
     try std.testing.expectEqual(@as(f32, 3), fit.dy);
 }
+
+/// Accept only bounded, left-to-right pen positions. A font's ink may
+/// overhang its advance, so validate ink clearance separately in live tests.
+pub fn fitsRun(positions: anytype, advances: anytype, cell_px: f64, columns: u16) bool {
+    const room = cell_px * @as(f64, @floatFromInt(columns));
+    if (positions.len == 0 or positions.len != advances.len or !(room > 0 and room <= 32767)) return false;
+    for (positions, advances) |position, advance| {
+        if (!(position.x >= 0 and advance.width >= 0 and position.x + advance.width <= room)) return false;
+    }
+    return true;
+}
+
+test "natural placement requires the whole run to fit" {
+    const Point = struct { x: f64 };
+    const Advance = struct { width: f64 };
+    const pos = [_]Point{ .{ .x = 0 }, .{ .x = 32.6 } };
+    const adv = [_]Advance{ .{ .width = 32.6 }, .{ .width = 0 } };
+    try std.testing.expect(fitsRun(&pos, &adv, 22, 2));
+    try std.testing.expect(!fitsRun(&pos, &adv, 22, 1));
+    try std.testing.expect(!fitsRun(&pos, &adv, 22, 0));
+    try std.testing.expect(!fitsRun(&pos, &adv, 22, 2000));
+}

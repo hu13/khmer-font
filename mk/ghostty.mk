@@ -23,3 +23,9 @@ ghostty-smoke: require-apps ## Run live cursor and fallback probes in temporary 
 ghostty-capture: require-apps require-corpus ## Capture test windows into a new CAPTURES directory
 	@mkdir -p "$$(dirname "$(CAPTURES)")"
 	$(PYTHON) -B $(GHOSTTY)/corpus.py "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"
+
+.PHONY: ghostty-natural
+EXTRA_HEIGHT ?= 0
+ghostty-natural: require-apps require-corpus ## Compare natural advances with stock at matched EXTRA_HEIGHT percent
+	@mkdir -p "$$(dirname "$(CAPTURES)")"
+	$(PYTHON) -B $(GHOSTTY)/corpus.py --natural --extra-height "$(EXTRA_HEIGHT)" "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"

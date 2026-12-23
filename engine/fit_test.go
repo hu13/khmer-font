@@ -45,3 +45,27 @@ func TestFitInvalid(t *testing.T) {
 		t.Fatal("accepted empty block list")
 	}
 }
+
+func TestRasterMovesOnlyForOverflow(t *testing.T) {
+	f := Frame{Width: 44, Top: 48, Baseline: 10, MaxX: 1, MaxY: 1, RigidY: true}
+	for _, c := range []struct{ left, right, want float64 }{{0, 25, 0}, {2, 12, 0}, {-4, 25, 4}, {25, 48, -4}} {
+		p, ok := Fit(Bounds{c.left, -5, c.right, 20}, f, 1)
+		if !ok || p.OffsetX(0) != c.want {
+			t.Errorf("[%v,%v] got dx=%v want %v", c.left, c.right, p.OffsetX(0), c.want)
+		}
+	}
+}
+
+func BenchmarkLineStep(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		LineStep(LineInk{35, 30}, LineInk{36, 15}, 48, 10)
+	}
+}
+
+func BenchmarkRasterFit(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		Fit(Bounds{2, -8, 38, 20}, Frame{44, 0, 48, 10, 1, 1, true}, 1)
+	}
+}

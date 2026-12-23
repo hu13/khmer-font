@@ -34,15 +34,17 @@ def show(source, prefix):
             raise TimeoutError("No capture acknowledgement")
 
 
-def comparison(out):
+def comparison(out, natural=False, extra_height=0):
     """Bundle the original screenshots so the demo also works offline."""
     import base64
 
+    candidate = "Ghostty + natural advances" if natural else "Ghostty + Go fitting"
+    spacing = f"+{extra_height}% cell height" if extra_height else "Default spacing"
     sections = []
     titles = ("Words and numbers", "Sentences and wrapping", "Stacks and marks", "Mixed scripts")
     for i, (start, end) in enumerate(PAGES):
         figures = []
-        for mode, label in (("baseline", "Stock Ghostty"), ("embedded", "Ghostty + Go fitting")):
+        for mode, label in (("baseline", "Stock Ghostty"), ("embedded", candidate)):
             data = (out / f"{mode}{i}.png").read_bytes()
             encoded = base64.b64encode(data).decode("ascii")
             figures.append(f'<figure><figcaption>{label}</figcaption>'
@@ -62,7 +64,7 @@ figure+figure figcaption{color:#8ddac6}dialog{background:#1c212b;color:white;bor
 dialog img{display:block;width:auto;max-width:90vw;max-height:78vh;cursor:pointer}
 dialog::backdrop{background:#000c}button{background:#c7eee4;color:#132127;border:0;padding:8px 16px;border-radius:6px;cursor:pointer}
 </style><h1>Khmer in Ghostty</h1>
-<p>34 KTE samples · CoreText / Metal · 56 × 14 cells · 18 pt · Default spacing</p>
+<p>34 KTE samples · CoreText / Metal · 56 × 14 cells · 18 pt · """ + spacing + """</p>
 <p>Select a capture to enlarge it. Click the enlarged image to switch between the two builds.</p>
 """ + "".join(sections) + """
 <dialog><button>Close</button> &nbsp; <span></span><img alt="Enlarged comparison"></dialog>
@@ -83,7 +85,7 @@ dlg.querySelector('button').onclick=()=>dlg.close();
 
 
 
-def capture(base, patched, source, out):
+def capture(base, patched, source, out, natural=False, extra_height=0):
     out.mkdir()
     here = Path(__file__).resolve()
     helper = out / "window"
@@ -91,18 +93,22 @@ def capture(base, patched, source, out):
     dimensions = None
     for mode in ("baseline", "off", "mapping", "embedded"):
         env = dict(os.environ, GHOSTTY_LOG="stderr")
-        for flag in ("KHMER_POC", "KHMER_POC_FAIL", "KHMER_POC_TRACE", "KHMER_MAPPING_ONLY"):
+        for flag in ("KHMER_POC", "KHMER_POC_FAIL", "KHMER_POC_TRACE", "KHMER_MAPPING_ONLY", "KHMER_NATURAL"):
             env.pop(flag, None)
         if mode in ("mapping", "embedded"):
             env.update(KHMER_POC="1", KHMER_POC_TRACE="1")
         if mode == "mapping":
             env["KHMER_MAPPING_ONLY"] = "1"
+        if natural and mode == "embedded":
+            env["KHMER_NATURAL"] = "1"
         args = [
             base if mode == "baseline" else patched,
             "--config-default-files=false", "--window-save-state=never",
             "--shell-integration=none", "--quit-after-last-window-closed=true",
             "--window-width=56", "--window-height=14", "--font-size=18",
             "--window-inherit-font-size=false",
+            *(["--window-decoration=none"] if natural else []),
+            *([f"--adjust-cell-height={extra_height}%"] if extra_height else []),
             "-e", "/bin/zsh", "-f", "-c", 'exec /usr/bin/python3 "$@"',
             "fixture", here, "--show", source, out / mode,
         ]
@@ -155,20 +161,28 @@ def capture(base, patched, source, out):
                     app.kill()
         if mode in ("mapping", "embedded") and "khmer-poc: groups=1" not in (out / f"{mode}.log").read_text():
             raise RuntimeError(f"Missing mapping trace in {mode}")
-    comparison(out)
+    if natural and "khmer-poc: natural=true" not in (out / "embedded.log").read_text():
+        raise RuntimeError("Natural advance probe did not reach Core Text")
+    comparison(out, natural, extra_height)
     for i, (start, end) in enumerate(PAGES):
         def read(mode):
             return (out / f"{mode}{i}.png").read_bytes()
         if read("baseline") != read("off"):
             raise RuntimeError(f"Disabled image differs on page {i}")
         print(f"{start}–{end}: mapping changed stock = {read('mapping') != read('baseline')}, "
-              f"fitting changed mapping = {read('embedded') != read('mapping')}")
+              f"candidate changed mapping = {read('embedded') != read('mapping')}")
 
 
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "--show":
         show(Path(sys.argv[2]), sys.argv[3])
-    elif len(sys.argv) == 5:
-        capture(*(Path(arg).resolve() for arg in sys.argv[1:]))
     else:
-        sys.exit("usage: corpus.py BASE_APP PATCHED_APP KTE_CORPUS NEW_OUTPUT_DIRECTORY")
+        import argparse
+
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("paths", type=Path, nargs=4, metavar="PATH",
+                            help="stock executable, patched executable, KTE corpus, new results folder")
+        parser.add_argument("--natural", action="store_true")
+        parser.add_argument("--extra-height", type=int, default=0)
+        args = parser.parse_args()
+        capture(*(p.resolve() for p in args.paths), natural=args.natural, extra_height=args.extra_height)

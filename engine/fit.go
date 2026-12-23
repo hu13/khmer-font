@@ -17,13 +17,13 @@ type Frame struct {
 // Placement transforms a group without changing its allocated columns.
 type Placement struct {
 	ScaleX, Above, Below, Baseline float64
-	left, gap                      float64
+	left, gap, shift               float64
 }
 
 // OffsetX returns the translation for a zero-based block in left-to-right order.
 // Pass one block to Fit for a group whose internal spacing must stay intact.
 func (p Placement) OffsetX(block int) float64 {
-	return p.gap/2 + float64(block)*p.gap - p.left*p.ScaleX
+	return p.shift + p.gap/2 + float64(block)*p.gap - p.left*p.ScaleX
 }
 
 // Y preserves the baseline while fitting ascenders and descenders.
@@ -50,6 +50,12 @@ func Fit(b Bounds, f Frame, blocks int) (Placement, bool) {
 	sx := math.Min(f.Width/w, f.MaxX)
 	p := Placement{ScaleX: sx, Above: f.MaxY, Below: f.MaxY, Baseline: f.Baseline, left: b.Left, gap: (f.Width - w*sx) / float64(blocks)}
 	if f.RigidY {
+		// A single raster group has a host-provided origin. Preserve it
+		// unless an edge overflows, then translate only as far as necessary.
+		if blocks == 1 {
+			p.left, p.gap = 0, 0
+			p.shift = max(-b.Left*sx, min(0, f.Width-b.Right*sx))
+		}
 		p.Above = math.Min(f.MaxY, (f.Top-f.Bottom)/h)
 		p.Below = p.Above
 		p.Baseline = math.Max(f.Bottom-b.Bottom*p.Above, math.Min(f.Baseline, f.Top-b.Top*p.Above))

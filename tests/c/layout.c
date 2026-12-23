@@ -94,6 +94,10 @@ static void check_fit(void) {
     khmer_fit_t fit;
     assert(khmer_fit_v1(-4, -8, 36, 52, 20, 30, 8, &fit) == KHMER_OK);
     assert(fit.sx == 0.5f && fit.sy == 0.5f && fit.dx == 2 && fit.dy == 4);
+    assert(khmer_fit_v1(2, 5, 12, 30, 20, 40, 10, &fit) == KHMER_OK);
+    assert(fit.dx == 0 && fit.dy == 0);
+    assert(khmer_fit_v1(-3, 5, 12, 30, 20, 40, 10, &fit) == KHMER_OK);
+    assert(fit.dx == 3 && fit.dy == 0);
     const khmer_fit_t saved = fit;
     assert(khmer_fit_v1(0, 0, 0, 10, 20, 30, 8, &fit) == KHMER_INVALID_ARGUMENT);
     assert(khmer_fit_v1(0, 0, 10, 10, 20, 30, 31, &fit) == KHMER_INVALID_ARGUMENT);
