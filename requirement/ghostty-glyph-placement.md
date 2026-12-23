@@ -1,0 +1,77 @@
+# M2d · Khmer glyph placement in Ghostty
+
+[Build plan](build-plan.md#2-first-end-to-end-proof-of-concept-in-ghostty) · [Live POC](../integrations/ghostty/poc.md) · [Issue #11](https://github.com/hu13/khmer-font/issues/11)
+
+**Goal** — Fix one reproducible Khmer rendering defect at default spacing in a running Ghostty. Show which change corrected it and preserve the application's text, columns and interactions. Keep the feature opt-in.
+
+## Starting evidence
+
+The [initial trace](../integrations/ghostty/evidence/trace.txt) for `ក្រ` gives origins `[0, 0, 0]` with both mapping and forced fallback. On macOS, all four screenshot pairs from the subsequent [34-case KTE corpus](../benchmarks/results/phase-0.md#correctness) run were byte-identical at 56 × 14 cells, 18 pt and default spacing. The captures establish no visible gain. Only the three-scalar fixture was traced. We do not yet know which other runs reached Go, changed columns or hit a cache.
+
+Keep two questions separate. Does the adapter change the intended columns when Ghostty splits a group? Does the resulting ink match the font's intended shapes and fit alongside adjacent text? A passing test for one cannot answer the other.
+
+## What the Go CLI already does
+
+The CLI splits work between font generation and display. Its [font builder](../internal/cells/build.go) uses the Go HarfBuzz implementation for each known group. `shape` applies advances and offsets to outlines. `spread` groups outlines whose horizontal bounds overlap or nearly touch. This is a spacing heuristic within one group. It does not test neighboring rows for actual ink collisions. `fit` distributes horizontal space, limits stretching, scales above and below the baseline separately and applies a fixed lift. `slice` cuts the result into one-column glyphs.
+
+On [keyboard input](../cmd/khmer-font/run.go), `translateInput` forwards ordinary Khmer UTF-8, buffers incomplete sequences and decodes pasted Khmer Cells pieces. At display time the [screen model](../internal/screen/draw.go) segments application output with `khmer.Next`, which delegates to `engine.Next`. [Pieces](../internal/khmer/khmer.go) maps known groups to private-use characters in Khmer Cells. The font contains the fitted outlines. The Ghostty adapter shares segmentation and maps origins, but receives no outlines or metrics through the current ABI.
+
+### Comparison to run after M2d.2
+
+- [ ] For the failing sample, compare the CLI's original and fitted outline bounds with Ghostty's shaped bounds using the same source face where possible. Record each system's column allocation. Normalize font units to device pixels before comparing. Keep the CLI as a diagnostic comparison, since its font and grid can differ.
+- [ ] Replay the fitting math against the **host's** available width and ascent/descent in a geometry test. Compare unmodified, translation-only and fitted variants. Check that pre-base marks, subscripts and above marks keep their attachment. Reject distortion or changes to unrelated glyphs. Use actual host metrics instead of copying Khmer Cells constants.
+- [ ] If scaling is necessary, prototype a whole-group transform before rasterization and include its scale in cache identity. A bearing adjustment alone cannot shrink a glyph. Keep generated glyph slices, private-use substitution and the font builder outside the native adapter.
+
+## M2d.1 · Reproduce and isolate
+
+- [ ] Add a corpus runner alongside [smoke.sh](../integrations/ghostty/smoke.sh). Verify the pinned corpus checksum, preserve input order and render cases 1–12, 13–16, 17–25 and 26–34. Keep the existing cursor probe as a separate grid check. Use the [pinned native builds](../integrations/ghostty/poc.md#reproduce) without the PTY wrapper.
+- [ ] Capture stock, linked-disabled, current mapping and forced fallback. Limit failure injection to its declared fixture. Use a clean session, fixed scale, hidden cursor, settled frames and identical viewport. Repeat stock to measure capture noise. Save the resolved font face and version, point size, pixel scale, cell metrics and revisions with each run.
+- [ ] Start with rows 03–04 and wrapped row 14. Isolate each suspect word, then put it back between ASCII guards and occupied rows. Include `Aក្រB`, `Aស្ត្រីB`, above/below marks and one known-good control. Compare default fallback and a second Khmer-capable font separately. Increased spacing is diagnostic only.
+- [ ] Draw each minimal case in an independent CoreText line with the same text, effective font, features and scale. Align the base origin and baseline. Compare relative mark positions within each group. Use the host grid for inter-group spacing. Confirm suspected defects with a Khmer reader.
+
+**Exit** — Save one failing fixture, a known-good neighbor, matched reference crops and a written expected result. If the font or reference reproduces the defect, investigate fallback or font support before changing placement.
+
+## M2d.2 · Find the first divergence
+
+Trace only fixed test inputs in a dedicated harness. Use case IDs and numeric measurements. Never record arbitrary terminal content or hidden cells. Join the following observations by frame, row, run and source range on Ghostty `3b9972e41e76`.
+
+| Stage | Record and compare |
+| --- | --- |
+| Grid and `src/font/shaper/run.zig` | Source scalar indices, host columns and widths, font and style boundaries, cursor splits, bypass reason and Go status. Count eligible, called, changed and skipped runs separately. |
+| [Zig adapter](../bindings/zig/layout.zig) | Input columns, returned UTF-8 spans and output columns before adding codepoints. Preserve the original end column. |
+| `src/font/shaper/coretext.zig` | Link CoreText UTF-16 indices to input byte ranges. Record glyph IDs, advances, positions, cluster resets and offsets before and after rounding. Allow reordered marks and many-to-one mappings. |
+| `src/renderer/generic.zig` and final draw | Record shape-cache hits, grid position, raster dimensions, glyph bearings plus shaper offsets, baseline, clipping and actual drawn bounds. Convert to device pixels with one documented axis convention. Compare cold and cached draws. |
+
+- [ ] For [#11](https://github.com/hu13/khmer-font/issues/11), try separate writes and host grapheme modes. Require a live compatible group with distinct input origins that converge under mapping. Assert the actual origins delivered to the shaper, the following column and fallback. Deliberately bypass mapping and show the assertion fails. If no such input is found, record that gap. A synthetic column map remains a unit test.
+- [ ] Compare the failed sample with the reference at each stage. Use bounding boxes to flag candidates, then inspect actual ink. Overlapping rectangles and intentional joins within a Khmer syllable are insufficient evidence of a collision.
+
+**Exit** — Identify the first incorrect value and capture a regression test that detects it. Record mapping coverage separately. If all values agree, keep the investigation open.
+
+## M2d.3 · Prototype one correction
+
+Choose the smallest change supported by the trace. Compare each candidate against the mapping-only build on the same fixture.
+
+| First failure | Experiment |
+| --- | --- |
+| Missing scalar, incompatible run split or wrong face | Correct input retention, compatible run construction or font selection at the host. Respect redaction, style, selection and fallback boundaries. |
+| Incorrect group origin | Correct the span-to-column mapping and replay both host maps through Go, C and Zig. |
+| Correct native shaping, incorrect offsets | Preserve CoreText's relative glyph positions. Test a common cluster origin and round once at the final conversion. |
+| Correct offsets, displaced or clipped ink | Inspect raster bearings, baseline, atlas bounds and clipping. Test a whole-group translation within the allocated cells only if it preserves mark attachment and adjacent ink. |
+| Ink cannot fit the fixed grid | Record the constraint and fall back. Evaluate font sizing separately. Keep adaptive widths in [#17](https://github.com/hu13/khmer-font/issues/17). |
+
+Keep CoreText, rasterization, caches and GPU drawing in Ghostty. Leave `khmer_layout_v1` unchanged. If a reusable calculation is demonstrated, test it first with recorded geometry in Go. Specify units, bounds, caller-owned buffers and an optional versioned interface before adding another native call. Never shift marks individually to eliminate intentional overlap. Discard partial corrections on invalid geometry or overflow.
+
+**Exit** — The selected fixture fails on stock and mapping-only, passes with the correction and fails again when the correction is disabled. A host-only fix must be attributed to Ghostty. Record whether the library contributes independently.
+
+## M2d.4 · Verify in the running app
+
+- [ ] Before tuning, define the expected mark anchor or clipping boundary for each failing case and a tolerance from repeated reference renders. Report before/after pixel errors and inspect matched crops. Require a visible correction confirmed by a Khmer reader. A changed image hash alone cannot pass.
+- [ ] Replay all 34 cases and the [minimum fixtures](requirements.md#minimum-fixture-set). Review every changed region. Reject missing marks, new collisions, clipped ink or changes to unaffected controls. Repeat with programming ligatures on and off, normal and alternate screens, right margins and two font sizes.
+- [ ] Verify exact UTF-8 copy, search, selection, cursor, hit tests, wrapping and scrollback. Compare split writes with one write after resize, overwrite, scrolling and cache reuse. Confirm forced errors reproduce the original rendering and isolated ASCII rows make zero layout calls.
+- [ ] Record frame timing and allocations for the affected paths. Carry full runtime and benchmark decisions into [#12](https://github.com/hu13/khmer-font/issues/12). Repeat from a clean build with the feature off and on.
+
+**Exit** — Attach the reproduction command, revisions, failing test, trace, reference, paired captures, metrics and interaction results to the [POC record](../integrations/ghostty/poc.md). Keep unresolved cases explicit. Close M2 only after the four [live checks](build-plan.md#reproduce-in-the-running-terminal) and the visible correction pass. Track #11 independently until its live assertion passes.
+
+## Review and test cadence
+
+Submit the capture harness, tracing, correction and acceptance evidence as separate reviewable changes. Run the minimal regression and its negative control after every experiment. Run all corpus pages after every renderer change. Follow the [repository test schedule](build-plan.md#how-often-to-test) for cross-language tests, commits and clean builds. Defer Warp, SDK packaging and language changes until their existing milestones.

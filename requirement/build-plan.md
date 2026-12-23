@@ -10,7 +10,7 @@ Each phase ends with a verifiable result. Check a milestone only when the phase 
 
 - [x] [M0 · External reference](#0-evaluate-existing-engines) — [Pinned KTE comparison, discrepancies and measurement gaps](../benchmarks/results/phase-0.md)
 - [ ] [M1 · Reproducible baseline](#1-establish-a-reference) — Go test log, fixtures that detect deliberate failures and unmodified Ghostty captures
-- [ ] [M2 · Live Ghostty POC](#2-first-end-to-end-proof-of-concept-in-ghostty) — All four live checks, paired screenshots and a trace from Go to the drawn run
+- [ ] [M2 · Live Ghostty POC](#2-first-end-to-end-proof-of-concept-in-ghostty) — All four live checks and a [verified glyph placement correction](ghostty-glyph-placement.md)
 - [ ] [M3 · Hardened engine](#3-harden-the-go-core-and-ghostty-integration) — Ghostty R1–R7, ABI error tests, race and fuzz results, CLI regression run
 - [ ] [M4 · Warp parity](#4-verify-warp-as-the-second-host) — Warp R1–R7 with both ligature modes and matching cross-language fixtures
 - [ ] [M5 · Installation](#5-package-and-test-both-integrations) — I1–I7 matrix for each host and target, including offline rebuilds
@@ -76,8 +76,8 @@ See the [Ghostty experiment record](../integrations/ghostty/poc.md) for current 
 
 - [x] **M2a — Go.** Test both [column maps](architecture.md#worked-mapping) for `Aក្រB`. Confirm the same byte range and two different host-provided end columns.
 - [x] **M2b — C and Zig.** Pass those inputs through the real archive. Verify parity with Go, an undersized output buffer and invalid offsets before linking Ghostty.
-- [x] **M2c — Application.** Launch the linked app, verify enable and disable behavior, then exit and relaunch. Capture a fixture trace that confirms the renderer consumes the result.
-- [ ] **M2d — Visible behavior.** Complete all four live checks below. Repeat after a clean rebuild. Fix a failed connection and rerun its checks before moving to the next one.
+- [x] **M2c — Application connectivity.** Launch the linked app, verify enable and disable behavior, then exit and relaunch. Capture a fixture trace that confirms the renderer consumes the result.
+- [ ] **M2d — Visible behavior.** Follow the [glyph placement plan](ghostty-glyph-placement.md) to reproduce the defect, trace the first divergence, compare CLI fitting and verify a correction at default spacing. Complete all four live checks below. Repeat after a clean rebuild. Fix a failed connection and rerun its checks before moving to the next one.
 
 ### Reproduce in the running terminal
 
@@ -94,7 +94,7 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 | Interaction | Select and copy the fixture byte-for-byte. Check the cursor after B and repeat after resizing and redrawing. |
 | Isolation | The ASCII-only row bypasses Go. Force one layout error and verify the existing renderer takes over without losing text or crashing. |
 
-**Exit when** `integrations/ghostty/poc.md` records both revisions, toolchains, exact build and launch commands, switch settings, a reproducible patch or commit, fixture traces and paired screenshots. Record which checks passed. Keep this milestone open until the live app passes all four checks. Complete it before starting Warp or SDK packaging.
+**Exit when** `integrations/ghostty/poc.md` records both revisions, toolchains, exact build and launch commands, switch settings, a reproducible patch or commit, fixture traces and paired screenshots. Record which checks passed. Keep this milestone open until the live app passes all four checks and the M2d regression demonstrates a visible correction. Complete it before starting Warp or SDK packaging.
 
 ## 3. Harden the Go core and Ghostty integration
 
