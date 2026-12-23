@@ -6,9 +6,9 @@ Each phase should produce a reviewable change on the fork. The commands below de
 
 ## Milestones and verification
 
-Each phase ends with a verifiable result. Check a milestone only when the phase exit criteria pass on the recorded revision. All boxes start open. A checked box links to evidence for that revision, and a later regression reopens the affected milestone until the fix passes.
+Each phase ends with a verifiable result. Check a milestone only when the phase exit criteria pass on the recorded revision. A checked box links to evidence for that revision, and a later regression reopens the affected milestone until the fix passes.
 
-- [ ] [M0 · External reference](#0-evaluate-existing-engines) — Pinned KTE comparison, discrepancies and measurement gaps
+- [x] [M0 · External reference](#0-evaluate-existing-engines) — [Pinned KTE comparison, discrepancies and measurement gaps](../benchmarks/results/phase-0.md)
 - [ ] [M1 · Reproducible baseline](#1-establish-a-reference) — Go test log, fixtures that detect deliberate failures and unmodified Ghostty captures
 - [ ] [M2 · Live Ghostty POC](#2-first-end-to-end-proof-of-concept-in-ghostty) — All four live checks, paired screenshots and a trace from Go to the drawn run
 - [ ] [M3 · Hardened engine](#3-harden-the-go-core-and-ghostty-integration) — Ghostty R1–R7, ABI error tests, race and fuzz results, CLI regression run
@@ -37,20 +37,20 @@ The [existing workflow](../.github/workflows/test.yml) covers the CLI and intern
 
 **Option C is selected.** Build the engine independently in Go. Use Khmer Terminal Engine (KTE) as an external reference for segmentation and benchmarks. Keep the production Go module, CLI, native archive and host packages independent of KTE. Run comparisons in a separate checkout so normal builds and tests need no KTE installation.
 
-- [ ] Check out [KTE at 27d18b3](https://github.com/touchde/khmer-terminal-engine/tree/27d18b34b5c78c3ecd6f024d046625561b091c18). Record the full revision, toolchain, license, commands and test results. Run `cargo test --workspace --locked` in that checkout. Track unavailable dependencies or failures explicitly.
-- [ ] Compare its [corpus](https://github.com/touchde/khmer-terminal-engine/tree/27d18b34b5c78c3ecd6f024d046625561b091c18/tests/corpus) with [Go grouping](../internal/khmer/khmer.go). Preserve original UTF-8. Convert Go rune counts and KTE cluster boundaries to byte offsets before comparing Khmer spans. Record case IDs, both results and the reason for each disagreement. Classify differences as a defect, an intentional policy difference or unresolved.
-- [ ] Inspect [KTE cell layout](https://github.com/touchde/khmer-terminal-engine/blob/27d18b34b5c78c3ecd6f024d046625561b091c18/crates/kte-cell/src/lib.rs) and its [C API](https://github.com/touchde/khmer-terminal-engine/blob/27d18b34b5c78c3ecd6f024d046625561b091c18/include/kte.h) against our [worked mapping](architecture.md#worked-mapping). Test both column maps for `Aក្រB`. Preserve the host's columns even when KTE's computed widths differ. Mark unsupported comparisons explicitly.
-- [ ] Study the [Kitty shaping patch](https://github.com/theamdara/kitty-khmer-script-support/commit/df63ea249c74b44a3967ab58a4a7b1e266b91956). Capture regression cases for clipped marks, shifted following text and selection. Keep font-dependent width changes outside this release.
-- [ ] Benchmark equivalent segmentation work on identical inputs with optimized builds. Record corpus IDs, input sizes, hardware, flags, raw timings and allocation methodology. Measure archive size separately from stripped executable growth. Keep KTE width calculation, Go cell mapping and full host rendering in separate results.
+- [x] Check out [KTE at 27d18b3](https://github.com/touchde/khmer-terminal-engine/tree/27d18b34b5c78c3ecd6f024d046625561b091c18). Record the full revision, toolchain, license, commands and test results. Run `cargo test --workspace --locked` in that checkout. Track unavailable dependencies or failures explicitly.
+- [x] Compare its [corpus](https://github.com/touchde/khmer-terminal-engine/tree/27d18b34b5c78c3ecd6f024d046625561b091c18/tests/corpus) with [Go grouping](../internal/khmer/khmer.go). Preserve original UTF-8. Convert Go rune counts and KTE cluster boundaries to byte offsets before comparing Khmer spans. Record case IDs, both results and the reason for each disagreement. Classify differences as a defect, an intentional policy difference or unresolved.
+- [x] Inspect [KTE cell layout](https://github.com/touchde/khmer-terminal-engine/blob/27d18b34b5c78c3ecd6f024d046625561b091c18/crates/kte-cell/src/lib.rs) and its [C API](https://github.com/touchde/khmer-terminal-engine/blob/27d18b34b5c78c3ecd6f024d046625561b091c18/include/kte.h) against our [worked mapping](architecture.md#worked-mapping). Test both column maps for `Aក្រB`. Preserve the host's columns even when KTE's computed widths differ. Mark unsupported comparisons explicitly.
+- [x] Study the [Kitty shaping patch](https://github.com/theamdara/kitty-khmer-script-support/commit/df63ea249c74b44a3967ab58a4a7b1e266b91956). Capture regression cases for clipped marks, shifted following text and selection. Keep font-dependent width changes outside this release.
+- [x] Benchmark equivalent segmentation work on identical inputs with optimized builds. Record corpus IDs, input sizes, hardware, flags, raw timings and allocation methodology. Measure archive size separately from stripped executable growth. Keep KTE width calculation, Go cell mapping and full host rendering in separate results.
 
 **Exit when** `benchmarks/results/phase-0.md` records the pinned baseline, discrepancies, regression cases for phase 1 and any gaps. Unavailable measurements remain open. Phase 0 requires no KTE integration in Warp or Ghostty. Revisit [Option B](#option-b-after-a-rust-decision) only after a benchmark-backed decision to switch to Rust.
 
 ## 1. Establish a reference
 
-- [ ] Run `go test ./...` and capture the base revision and toolchain.
+- [x] Run `go test ./...` and capture the base revision and toolchain.
 - [ ] Turn phase 0 discrepancies into independently justified regression cases. Preserve the source case ID and rationale.
-- [ ] Encode the [minimum fixtures](requirements.md#minimum-fixture-set) as UTF-8 JSON with text, scalar cell offsets, expected byte and column ranges, and a short rationale.
-- [ ] Compare group boundaries with Go's `Next`. Record deliberate differences, especially join controls and orphan marks. Keep native expectations separate from generated font pieces.
+- [x] Encode the [minimum fixtures](requirements.md#minimum-fixture-set) as UTF-8 JSON with text, scalar cell offsets, expected byte and column ranges, and a short rationale.
+- [x] Compare group boundaries with Go's `Next`. Record deliberate differences, especially join controls and orphan marks. Keep native expectations separate from generated font pieces.
 - [ ] Build the pinned Ghostty revision from phase 2 without modifications. Capture its baseline screenshots, source cell maps, font, backend and grid dimensions for the same test input.
 
 **Exit when** the fixtures can identify a lost character, an incorrect run boundary and a shifted column independently.
@@ -72,9 +72,11 @@ screen pixels ← native shaping and drawing ← Zig consumes returned spans
 
 ### Verify each connection before continuing
 
-- [ ] **M2a — Go.** Test both [column maps](architecture.md#worked-mapping) for `Aក្រB`. Confirm the same byte range and two different host-provided end columns.
-- [ ] **M2b — C and Zig.** Pass those inputs through the real archive. Verify parity with Go, an undersized output buffer and invalid offsets before linking Ghostty.
-- [ ] **M2c — Application.** Launch the linked app, verify enable and disable behavior, then exit and relaunch. Capture a fixture trace that confirms the renderer consumes the result.
+See the [Ghostty experiment record](../integrations/ghostty/poc.md) for current evidence and outstanding checks.
+
+- [x] **M2a — Go.** Test both [column maps](architecture.md#worked-mapping) for `Aក្រB`. Confirm the same byte range and two different host-provided end columns.
+- [x] **M2b — C and Zig.** Pass those inputs through the real archive. Verify parity with Go, an undersized output buffer and invalid offsets before linking Ghostty.
+- [x] **M2c — Application.** Launch the linked app, verify enable and disable behavior, then exit and relaunch. Capture a fixture trace that confirms the renderer consumes the result.
 - [ ] **M2d — Visible behavior.** Complete all four live checks below. Repeat after a clean rebuild. Fix a failed connection and rerun its checks before moving to the next one.
 
 ### Reproduce in the running terminal

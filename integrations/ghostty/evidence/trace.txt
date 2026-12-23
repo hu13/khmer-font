@@ -1,0 +1,12 @@
+baseline
+off
+on
+info: khmer-poc: mapping scalars=3 forced_error=false
+info: khmer-poc: groups=1 end=2 origins={ 0, 0, 0 }
+info: khmer-poc: mapping scalars=3 forced_error=false
+info: khmer-poc: groups=1 end=2 origins={ 0, 0, 0 }
+fail
+info: khmer-poc: mapping scalars=3 forced_error=true
+info: khmer-poc: groups=0 end=2 origins={ 0, 0, 0 }
+info: khmer-poc: mapping scalars=3 forced_error=true
+info: khmer-poc: groups=0 end=2 origins={ 0, 0, 0 }

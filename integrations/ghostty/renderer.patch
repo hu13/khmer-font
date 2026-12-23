@@ -1,0 +1,118 @@
+diff --git a/src/build/GhosttyLib.zig b/src/build/GhosttyLib.zig
+index 38bff6809..c697f84e7 100644
+--- a/src/build/GhosttyLib.zig
++++ b/src/build/GhosttyLib.zig
+@@ -54,6 +54,7 @@ pub fn initStatic(
+     // Add our dependencies. Get the list of all static deps so we can
+     // build a combined archive.
+     var lib_list = try deps.add(lib);
++    try lib_list.append(b.allocator, b.path("khmer-poc/libkhmer.a"));
+     try lib_list.append(b.allocator, lib.getEmittedBin());
+
+     // Combine all archives into a single fat static library so
+diff --git a/src/build/SharedDeps.zig b/src/build/SharedDeps.zig
+index 689e1dde9..6b3dcc43b 100644
+--- a/src/build/SharedDeps.zig
++++ b/src/build/SharedDeps.zig
+@@ -200,6 +200,11 @@ pub fn add(
+     step.root_module.addImport("uucode", self.uucode_mod);
+
+     // C imports for locale constants and functions
++    try translate_c.addImportToModule(b, "khmer-c", step.root_module, .{
++        .source = .{ .file = b.path("khmer-poc/khmer.h") },
++        .target = target,
++        .optimize = optimize,
++    });
+     try translate_c.addImportToModule(b, "locale-c", step.root_module, .{
+         .source = .{ .file = b.path("src/os/locale.c") },
+         .target = target,
+diff --git a/src/font/shaper/run.zig b/src/font/shaper/run.zig
+index fb12036c4..bbed9c203 100644
+--- a/src/font/shaper/run.zig
++++ b/src/font/shaper/run.zig
+@@ -6,6 +6,7 @@ const shape = @import("../shape.zig");
+ const terminal = @import("../../terminal/main.zig");
+ const autoHash = std.hash.autoHash;
+ const Hasher = std.hash.Wyhash;
++const KhmerRun = @import("khmer_layout.zig").Run;
+
+ /// A single text run. A text run is only valid for one Shaper instance and
+ /// until the next run is created. A text run never goes across multiple
+@@ -86,6 +87,9 @@ pub const RunIterator = struct {
+
+         // Initialize our hash for this run.
+         var hasher = Hasher.init(0);
++        var pending: KhmerRun = .{};
++        var pending_end: u32 = 0;
++        var bypass = false;
+
+         // Let's get our style that we'll expect for the run.
+         const style: terminal.Style = if (cells[self.i].hasStyling()) styles[self.i] else .{};
+@@ -267,6 +271,32 @@ pub const RunIterator = struct {
+             // If our fonts are not equal, then we're done with our run.
+             if (font_info.idx != current_font) break;
+
++            // Buffer only compatible, visible Khmer cells, after the normal
++            // cursor, style, selection and font boundaries have been checked.
++            const cp0 = cell.codepoint();
++            const is_khmer = (cp0 >= 0x1780 and cp0 <= 0x17FF) or
++                (cp0 >= 0x19E0 and cp0 <= 0x19FF);
++            if (!bypass and is_khmer and font_info.fallback == null) {
++                const extra = if (cell.hasGrapheme()) graphemes[j] else &[_]u21{};
++                if (pending.count == 0) {
++                    const setting = std.posix.system.getenv("KHMER_POC");
++                    bypass = setting == null or setting.?[0] != '1';
++                }
++                if (!bypass and extra.len < KhmerRun.limit - pending.count) {
++                    // The iterator skips spacer tails. Count the leading cell's
++                    // full width, even for a multi-scalar wide grapheme.
++                    pending_end = @intCast(cluster + cell.gridWidth());
++                    _ = pending.append(cp0, @intCast(cluster));
++                    for (extra) |cp| {
++                        if (cp != 0xFE0E and cp != 0xFE0F) _ = pending.append(cp, @intCast(cluster));
++                    }
++                    continue;
++                }
++                // Never split an oversized cluster. Replay the original columns.
++                bypass = true;
++            }
++            if (pending.count > 0) try self.flushKhmer(&hasher, &pending, pending_end, bypass);
++
+             // If we're a fallback character, add that and continue; we
+             // don't want to add the entire grapheme.
+             if (font_info.fallback) |cp| {
+@@ -295,6 +325,8 @@ pub const RunIterator = struct {
+             }
+         }
+
++        if (pending.count > 0) try self.flushKhmer(&hasher, &pending, pending_end, bypass);
++
+         // Finalize our buffer
+         self.hooks.finalize();
+
+@@ -316,6 +348,25 @@ pub const RunIterator = struct {
+         };
+     }
+
++    fn flushKhmer(self: *RunIterator, hasher: anytype, run: *KhmerRun, end: u32, bypass: bool) !void {
++        const count = run.count;
++        const trace = std.posix.system.getenv("KHMER_POC_TRACE") != null and
++            std.mem.eql(u21, run.points[0..count], &.{ 0x1780, 0x17D2, 0x179A });
++        const fail = trace and std.posix.system.getenv("KHMER_POC_FAIL") != null;
++        if (trace) std.log.info("khmer-poc: mapping scalars={d} forced_error={}", .{ count, fail });
++        const saved = run.columns[count - 1];
++        if (fail) run.columns[count - 1] = end + 1;
++        const groups = if (bypass) 0 else run.map(end) catch 0;
++        if (fail) run.columns[count - 1] = saved;
++        for (run.points[0..count], run.columns[0..count]) |cp, x| {
++            try self.addCodepoint(hasher, cp, x);
++        }
++        if (trace) std.log.info("khmer-poc: groups={d} end={d} origins={any}", .{
++            groups, end, run.columns[0..count],
++        });
++        run.count = 0;
++    }
++
+     fn addCodepoint(self: *RunIterator, hasher: anytype, cp: u32, cluster: u32) !void {
+         autoHash(hasher, cp);
+         autoHash(hasher, cluster);

@@ -1,0 +1,12 @@
+ok  	khmer-font/cmd/khmer-font	54.524s
+ok  	khmer-font/engine	0.180s
+?   	khmer-font/ffi/go	[no test files]
+?   	khmer-font/internal/bundle	[no test files]
+ok  	khmer-font/internal/cells	0.673s
+?   	khmer-font/internal/google	[no test files]
+ok  	khmer-font/internal/khmer	0.179s
+ok  	khmer-font/internal/screen	0.175s
+ok  	khmer-font/internal/web	3.205s
+?   	khmer-font/tools/bundle	[no test files]
+ok  	khmer-font/tools/kte-compare	0.189s
+?   	khmer-font/tools/replay	[no test files]
