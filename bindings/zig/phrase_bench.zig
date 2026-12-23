@@ -26,9 +26,9 @@ pub fn main() void {
         const start = now();
         for (0..iterations) |_| {
             std.mem.doNotOptimizeAway(&positions);
-            const ok = layout.fitsPhrase(&positions, &advances, &indices, &points, 22, 52);
+            const ok = layout.phraseOrigin(&positions, &advances, &indices, &points, 22, 52, true);
             std.mem.doNotOptimizeAway(ok);
         }
-        std.debug.print("fitsPhrase 62 glyphs {d} ns/run\n", .{@divTrunc(now() - start, iterations)});
+        std.debug.print("phraseOrigin 62 glyphs {d} ns/run\n", .{@divTrunc(now() - start, iterations)});
     }
 }

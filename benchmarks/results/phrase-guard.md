@@ -7,3 +7,5 @@ mkdir -p bin
 zig translate-c -lc include/khmer.h >bin/bench-c.zig
 zig run -O ReleaseFast -lc --dep khmer-c -Mroot=bindings/zig/phrase_bench.zig -Mkhmer-c=bin/bench-c.zig
 ```
+
+With the leading padding check, the same five-sample benchmark measured 64, 65, 71, 63 and 63 ns per run, median 64 ns. This is a synthetic check of the common in-bounds path only.

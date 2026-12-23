@@ -182,18 +182,26 @@ pub const PhrasePen = struct {
     }
 };
 
-pub fn fitsPhrase(positions: anytype, advances: anytype, indices: anytype, points: anytype, cell: f64, columns: u16) bool {
+pub fn phraseOrigin(positions: anytype, advances: anytype, indices: anytype, points: anytype, cell: f64, columns: u16, leading_padding: bool) ?f64 {
     const room = cell * @as(f64, @floatFromInt(columns));
-    if (positions.len == 0 or positions.len != advances.len or positions.len != indices.len or !(room > 0 and room <= 32767)) return false;
+    if (positions.len == 0 or positions.len != advances.len or positions.len != indices.len or !(room > 0 and room <= 32767)) return null;
+    // With two plain leading blanks, allow a two-word run to move
+    // left by at most half a cell. Never move individual marks.
+    var excess: f64 = 0;
+    var separators: usize = 0;
     var pen: PhrasePen = .{};
     for (positions, advances, indices) |p, a, i| {
-        if (i < 0 or i >= points.len) return false;
+        if (i < 0 or i >= points.len) return null;
         const space = points[@intCast(i)].codepoint == ' ';
+        separators += @intFromBool(space);
         const x = pen.step(p.x, a.width, space, cell);
         const width = if (space) cell else a.width;
-        if (!(x >= 0 and a.width >= 0 and x + width <= room)) return false;
+        if (!(x >= 0 and a.width >= 0 and x + width <= room + cell / 2)) return null;
+        excess = @max(excess, x + width - room);
     }
-    return true;
+    if (excess == 0) return 0;
+    if (!leading_padding or separators != 1 or @ceil(excess) > @floor(cell / 2)) return null;
+    return -@ceil(excess);
 }
 
 test "sample 14 shares unused advance and retains a full terminal space" {
@@ -201,9 +209,21 @@ test "sample 14 shares unused advance and retains a full terminal space" {
     const adv = [_]struct { width: f64 }{ .{ .width = 505.75 }, .{ .width = 10 }, .{ .width = 229.75 } };
     const cps = [_]struct { codepoint: u32 }{ .{ .codepoint = 'ម' }, .{ .codepoint = ' ' }, .{ .codepoint = 'ន' } };
     const indices = [_]usize{ 0, 1, 2 };
-    try std.testing.expect(fitsPhrase(&pos, &adv, &indices, &cps, 22, 36));
-    try std.testing.expect(!fitsPhrase(&pos, &adv, &indices, &cps, 22, 34));
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 36, true) == 0);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 34, false) == null);
     var pen: PhrasePen = .{};
     _ = pen.step(505.75, 10, true, 22);
     try std.testing.expectEqual(@as(f64, 527.75), pen.step(515.75, 229.75, false, 22));
+}
+
+test "sample 1 keeps natural word spacing only with sufficient leading padding" {
+    const pos = [_]struct { x: f64 }{ .{ .x = 0 }, .{ .x = 65.1875 }, .{ .x = 75.1875 } };
+    const adv = [_]struct { width: f64 }{ .{ .width = 65.1875 }, .{ .width = 10 }, .{ .width = 142.8125 } };
+    var cps = [_]struct { codepoint: u32 }{ .{ .codepoint = 'ស' }, .{ .codepoint = ' ' }, .{ .codepoint = 'ព' } };
+    const indices = [_]usize{ 0, 1, 2 };
+    try std.testing.expectEqual(@as(f64, -10), phraseOrigin(&pos, &adv, &indices, &cps, 22, 10, true).?);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 10, false) == null);
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 22, 9, true) == null);
+    cps[1].codepoint = 'ក';
+    try std.testing.expect(phraseOrigin(&pos, &adv, &indices, &cps, 21, 10, true) == null);
 }

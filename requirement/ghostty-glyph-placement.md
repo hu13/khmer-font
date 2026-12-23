@@ -105,3 +105,7 @@ Of the earlier 16 candidate captures, 13 matched the rerun. The default-height o
 ## Sample 14 correction after 6d3fae3
 
 The earlier repeated 93 px grid passed vertical checks despite visibly wrong word spacing. Require [the horizontal regression](../integrations/ghostty/poc.md#sample-14-word-spacing) too. The 18 pt automatic mode now measures a 36 px em and 76 px row on the pinned Mac. The prior clean-build hashes document the old patch only. Repeat clean-build checks before M2d sign-off. Verify cursor and selection through the shifted space under [#19](https://github.com/hu13/khmer-font/issues/19) and track the earlier terminal wrap under [#17](https://github.com/hu13/khmer-font/issues/17).
+
+## Short phrases with insufficient columns
+
+Sample 14 alone missed a fallback on sample 1. Require [both word widths and the separator](../integrations/ghostty/poc.md#sample-1-short-phrase) in the 18 pt regular check. The bounded shift into leading whitespace is opt-in. Verify that cursor and selection movement does not cause jumps under [#19](https://github.com/hu13/khmer-font/issues/19). Unpadded phrases and general width allocation remain under [#17](https://github.com/hu13/khmer-font/issues/17).

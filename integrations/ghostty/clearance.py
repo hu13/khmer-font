@@ -61,3 +61,19 @@ def sample14_spaces(frame, top, bottom):
     ):
         raise ValueError(f"Sample 14 word boundaries {actual}, expected {expected}")
     return [end - start for start, end in actual]
+
+
+def sample1_spaces(frame, top, bottom, punctuation):
+    """Check both words in sample 1, excluding the label and fixed ASCII bang."""
+    with Image.open(frame) as shot:
+        band = shot.convert("L").crop((75, top, punctuation, bottom))
+    columns = [x for x in range(band.width)
+               if band.crop((x, 0, x + 1, band.height)).getextrema()[1] > 115]
+    gaps = [(a, b) for a, b in zip(columns, columns[1:]) if b - a > 12]
+    if len(gaps) != 1:
+        raise ValueError(f"Expected one visible word separator in sample 1, got {gaps}")
+    a, b = gaps[0]
+    spans = [a - columns[0] + 1, b - a - 1, columns[-1] - b + 1]
+    if any(abs(actual - expected) > 1 for actual, expected in zip(spans, [62, 24, 139])):
+        raise ValueError(f"Sample 1 word, gap, word widths {spans} differ from HarfBuzz")
+    return spans

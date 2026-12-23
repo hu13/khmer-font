@@ -183,3 +183,17 @@ With the automatic row flags, the patch now requests unadjusted Khmer fallback s
 At 18 pt on the same 2× host the new grid is 22 × 76 px with a 36 px baseline from the bottom. Run make ghostty-rows with a fresh CAPTURES directory. The 18 pt regular system test checks the first line of sample 14 at 22 px cell width. Starting at the first Khmer ink column, the two blank intervals are [503, 532) and [754, 779) versus [503, 531) and [754, 779) for HarfBuzz. The check uses luminance above 115 and allows one pixel per edge. The old image fails. This measures word gaps only. Glyph identity, wrap parity, selection and horizontal ink clearance elsewhere remain separate checks.
 
 Two launches per configuration matched on all four pages with the corrected patch. Minimum vertical gaps were 10 px at 18 pt regular, 14 px at requested 24 pt bold and 18 px at requested 32 pt bold italic. Row heights were 76, 101 and 134 px respectively. The [phrase guard microbenchmark](../../benchmarks/results/phrase-guard.md) isolates the width check.
+
+## Sample 1 short phrase
+
+At 18 pt, សួស្តី ពិភពលោក requires 230 px including a 22 px separator, while its ten terminal cells provide 220 px. The prior all-or-nothing width check reverted to cell positions and left a 35 px gap between visibly crowded words.
+
+| Capture | First word | Gap | Second word |
+| --- | ---: | ---: | ---: |
+| [HarfBuzz reference](evidence/short-reference.png) | 62 | 24 | 139 |
+| [Before](evidence/short-before.png) | 52 | 35 | 128 |
+| [Live Ghostty](evidence/short-18.png) | 63 | 23 | 139 |
+
+The opt-in automatic mode allows a two-word run to shift left by the minimum whole pixels required, up to half a cell. It requires two preceding plain spaces, permits a foreground color on those spaces, and excludes cursor and selection rows. It includes padding eligibility in the shape cache key. Here the first ink column moves left by 10 px. The ASCII exclamation mark stays fixed. This changes the left margin. Unpadded text still falls back.
+
+On the pinned macOS 2× setup, make ghostty-rows checks the three widths at 18 pt with one pixel tolerance using luminance above 115. Two launches matched across all four pages. Against 8f88a85 only sample 1 differed. Test cursor and selection transitions under [#19](https://github.com/hu13/khmer-font/issues/19) before general use.

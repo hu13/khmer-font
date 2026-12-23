@@ -120,10 +120,10 @@ index 700a16fe7..0cba0a79f 100644
 +    if (trace) std.log.info("khmer-poc: auto_rows=true height={d} baseline={d} above={d} below={d} em={d}", .{ m.cell_height, m.cell_baseline, above, below, em });
 +}
 diff --git a/src/font/shaper/coretext.zig b/src/font/shaper/coretext.zig
-index 17a819721..3cda52c98 100644
+index 17a819721..8b09e2637 100644
 --- a/src/font/shaper/coretext.zig
 +++ b/src/font/shaper/coretext.zig
-@@ -425,6 +425,20 @@ pub const Shaper = struct {
+@@ -425,6 +425,22 @@ pub const Shaper = struct {
              assert(glyphs.len == positions.len);
              assert(glyphs.len == indices.len);
 
@@ -132,11 +132,13 @@ index 17a819721..3cda52c98 100644
 +            const cell_px: f64 = @floatFromInt(run.grid.metrics.cell_width);
 +            const layout = @import("khmer_layout.zig");
 +            var phrase_pen: layout.PhrasePen = .{};
-+            const natural = run.khmer_natural and runs.getCount() == 1 and !status.right_to_left and
-+                (if (global.khmer.auto_rows)
-+                    layout.fitsPhrase(positions, advances, indices, state.codepoints.items, cell_px, run.cells)
-+                else
-+                    layout.fitsRun(positions, advances, cell_px, run.cells));
++            const origin: ?f64 = if (!run.khmer_natural or runs.getCount() != 1 or status.right_to_left)
++                null
++            else if (global.khmer.auto_rows)
++                layout.phraseOrigin(positions, advances, indices, state.codepoints.items, cell_px, run.cells, run.khmer_padding)
++            else if (layout.fitsRun(positions, advances, cell_px, run.cells)) 0 else null;
++            const natural = origin != null;
++            phrase_pen.shift = origin orelse 0;
 +            if (run.khmer_natural and global.khmer.trace and state.codepoints.items.len == 3 and
 +                state.codepoints.items[0].codepoint == 0x1780 and state.codepoints.items[1].codepoint == 0x17d2 and state.codepoints.items[2].codepoint == 0x179a)
 +                std.log.info("khmer-poc: natural={} cell_px={d} row_px={d}", .{ natural, cell_px, run.grid.metrics.cell_height });
@@ -144,7 +146,7 @@ index 17a819721..3cda52c98 100644
              for (
                  glyphs,
                  advances,
-@@ -499,7 +513,9 @@ pub const Shaper = struct {
+@@ -499,7 +515,9 @@ pub const Shaper = struct {
                  // For debugging positions, turn this on:
                  //try self.debugPositions(alloc, run_offset, run_offset_y, cell_offset, cell_offset_y, position, index);
 
@@ -156,7 +158,7 @@ index 17a819721..3cda52c98 100644
                  self.cell_buf.appendAssumeCapacity(.{
                      .x = @intCast(cell_offset.cluster),
 diff --git a/src/font/shaper/run.zig b/src/font/shaper/run.zig
-index fb12036c4..cfa5f0e4e 100644
+index fb12036c4..78cf3df9d 100644
 --- a/src/font/shaper/run.zig
 +++ b/src/font/shaper/run.zig
 @@ -6,6 +6,8 @@ const shape = @import("../shape.zig");
@@ -168,16 +170,17 @@ index fb12036c4..cfa5f0e4e 100644
 
  /// A single text run. A text run is only valid for one Shaper instance and
  /// until the next run is created. A text run never goes across multiple
-@@ -22,6 +24,8 @@ pub const TextRun = struct {
+@@ -22,6 +24,9 @@ pub const TextRun = struct {
      /// cluster positions. This allows identical runs in different positions
      /// to share the same cache entry, improving cache efficiency.
      hash: u64,
 +    khmer_fit: bool = false,
 +    khmer_natural: bool = false,
++    khmer_padding: bool = false,
 
      /// The offset in the row where this run started. This is added to the
      /// X position of the final shaped cells to get the absolute position
-@@ -86,6 +90,11 @@ pub const RunIterator = struct {
+@@ -86,6 +91,11 @@ pub const RunIterator = struct {
 
          // Initialize our hash for this run.
          var hasher = Hasher.init(0);
@@ -189,7 +192,7 @@ index fb12036c4..cfa5f0e4e 100644
 
          // Let's get our style that we'll expect for the run.
          const style: terminal.Style = if (cells[self.i].hasStyling()) styles[self.i] else .{};
-@@ -225,6 +234,18 @@ pub const RunIterator = struct {
+@@ -225,6 +235,18 @@ pub const RunIterator = struct {
              // there are additional zero-width codepoints (to form a single
              // grapheme, i.e. combining characters), we need to find a font
              // that supports all of them.
@@ -208,7 +211,7 @@ index fb12036c4..cfa5f0e4e 100644
              const font_info: struct {
                  idx: font.Collection.Index,
                  fallback: ?u32 = null,
-@@ -267,6 +288,31 @@ pub const RunIterator = struct {
+@@ -267,6 +289,31 @@ pub const RunIterator = struct {
              // If our fonts are not equal, then we're done with our run.
              if (font_info.idx != current_font) break;
 
@@ -240,7 +243,7 @@ index fb12036c4..cfa5f0e4e 100644
              // If we're a fallback character, add that and continue; we
              // don't want to add the entire grapheme.
              if (font_info.fallback) |cp| {
-@@ -295,6 +341,10 @@ pub const RunIterator = struct {
+@@ -295,6 +342,10 @@ pub const RunIterator = struct {
              }
          }
 
@@ -251,13 +254,17 @@ index fb12036c4..cfa5f0e4e 100644
          // Finalize our buffer
          self.hooks.finalize();
 
-@@ -304,11 +354,17 @@ pub const RunIterator = struct {
+@@ -304,11 +355,22 @@ pub const RunIterator = struct {
          // Add our font index
          autoHash(&hasher, current_font);
 
 +        const active = mapped and !bypass and !global.khmer.mapping_only;
 +        const natural = active and pure and global.khmer.natural;
-+        if (natural) autoHash(&hasher, @as(u32, 0x4b484d52));
++        // Restrict optical overhang to plain padding outside interactive rows.
++        const padding = natural and global.khmer.auto_rows and self.i >= 2 and
++            self.opts.selection == null and self.opts.cursor_x == null and
++            !cells[self.i].hasStyling() and plainBlank(cells, styles, self.i - 1) and plainBlank(cells, styles, self.i - 2);
++        if (natural) autoHash(&hasher, @as(u32, if (padding) 0x4b484d53 else 0x4b484d52));
 +
          // Move our cursor. Must defer since we use self.i below.
          defer self.i = j;
@@ -266,13 +273,24 @@ index fb12036c4..cfa5f0e4e 100644
              .hash = hasher.final(),
 +            .khmer_fit = active and !global.khmer.natural,
 +            .khmer_natural = natural,
++            .khmer_padding = padding,
              .offset = @intCast(self.i),
              .cells = @intCast(j - self.i),
              .grid = self.opts.grid,
-@@ -316,6 +372,26 @@ pub const RunIterator = struct {
+@@ -316,6 +378,36 @@ pub const RunIterator = struct {
          };
      }
 
++    fn plainBlank(cells: []const terminal.page.Cell, styles: []const terminal.Style, index: usize) bool {
++        const cell = cells[index];
++        if (cell.wide != .narrow or cell.content_tag != .codepoint or cell.codepoint() != ' ') return false;
++        if (!cell.hasStyling()) return true;
++        // A foreground color alone paints no pixels on a blank.
++        var style = styles[index];
++        style.fg_color = .none;
++        return style.eql(.{});
++    }
++
 +    fn flushKhmer(self: *RunIterator, hasher: anytype, run: *KhmerRun, end: u32, bypass: bool) !bool {
 +        const count = run.count;
 +        const trace = global.khmer.trace and
