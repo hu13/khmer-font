@@ -14,6 +14,8 @@ The first integration milestone is a [running Ghostty proof of concept](build-pl
 | [Seamless integration](seamless-integration-architecture.md) | Cargo, Zig and CMake packages, offline builds and consumer acceptance tests |
 | [Build plan](build-plan.md) | Implementation sequence, integration points and validation |
 
+Track [milestones and verification](build-plan.md#milestones-and-verification) and follow the [test schedule](build-plan.md#how-often-to-test) throughout implementation.
+
 ## First experiment
 
 Render `Aក្រB` in Ghostty with a Khmer-capable font. Record each scalar's source cell, the shaping run boundaries, the resulting glyph positions and the column occupied by `B`. Compare the ordinary renderer with a version that keeps the Khmer sequence in one shaping run. Repeat with programming ligatures disabled.

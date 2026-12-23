@@ -4,6 +4,35 @@
 
 Each phase should produce a reviewable change on the fork. The commands below describe planned targets. No embedding benchmarks have been run yet.
 
+## Milestones and verification
+
+Each phase ends with a verifiable result. Check a milestone only when the phase exit criteria pass on the recorded revision. All boxes start open. A checked box links to evidence for that revision, and a later regression reopens the affected milestone until the fix passes.
+
+- [ ] [M0 · External reference](#0-evaluate-existing-engines) — Pinned KTE comparison, discrepancies and measurement gaps
+- [ ] [M1 · Reproducible baseline](#1-establish-a-reference) — Go test log, fixtures that detect deliberate failures and unmodified Ghostty captures
+- [ ] [M2 · Live Ghostty POC](#2-first-end-to-end-proof-of-concept-in-ghostty) — All four live checks, paired screenshots and a trace from Go to the drawn run
+- [ ] [M3 · Hardened engine](#3-harden-the-go-core-and-ghostty-integration) — Ghostty R1–R7, ABI error tests, race and fuzz results, CLI regression run
+- [ ] [M4 · Warp parity](#4-verify-warp-as-the-second-host) — Warp R1–R7 with both ligature modes and matching cross-language fixtures
+- [ ] [M5 · Installation](#5-package-and-test-both-integrations) — I1–I7 matrix for each host and target, including offline rebuilds
+- [ ] [M6 · Engine decision](#6-decide-whether-to-keep-go) — Repeatable benchmark results and a decision for each proposed release target
+- [ ] [M7 · Release readiness](#7-decide-whether-to-enable-by-default) — Clean-install, live rendering, rollback and release-candidate verification records
+
+For each run record the engine and host commits, platform, toolchain, relevant font and backend, commands, expected and actual results, and links to logs or screenshots. Mark skipped or unavailable checks **unverified**. Keep a failing fixture with every regression fix. Show that it fails before the fix, passes afterward and leaves adjacent behavior intact.
+
+### How often to test
+
+| Trigger | Checks |
+| --- | --- |
+| After each behavior change | Run the smallest relevant fixture immediately, then the affected package suite. For Go use `go test -count=1` with the affected package path. |
+| After each change across a language boundary | Rebuild the archive and affected callers. Replay the same fixture through Go, C and the available Zig or Rust wrapper. Compare byte spans, columns and error status. |
+| After each renderer change | Run the [live Ghostty checks](#reproduce-in-the-running-terminal) with the feature off and on. Once Warp is integrated, repeat for any affected Warp path. |
+| Before each implementation commit | Run `go test -count=1 ./...`, `go vet ./...` and affected native smoke tests. For documentation changes check links, examples and whitespace. |
+| Every implementation push and PR update | Run automated fixtures, fresh native builds and available host smoke tests in CI. Attach results to the tested commit. |
+| Nightly during active integration | Run race tests, bounded fuzzing per target, repeated redraw and resize tests, and benchmark trend checks. Add offline consumer builds when packages exist. Investigate drift on a controlled machine before making a performance decision. |
+| Before closing a milestone or tagging a release | Repeat the phase checks from a clean checkout and rerun earlier checks affected by the change. Rehearse disabling the feature and restoring the prior release before shipping. |
+
+The [existing workflow](../.github/workflows/test.yml) covers the CLI and internal packages. The schedule above is planned work. Add CI checks alongside the corresponding implementation. Where a runner lacks a display or matching architecture, collect a manual live run on the target machine. A passing headless build cannot close M2.
+
 ## 0. Evaluate existing engines
 
 **Option C is selected.** Build the engine independently in Go. Use Khmer Terminal Engine (KTE) as an external reference for segmentation and benchmarks. Keep the production Go module, CLI, native archive and host packages independent of KTE. Run comparisons in a separate checkout so normal builds and tests need no KTE installation.
@@ -40,6 +69,13 @@ screen pixels ← native shaping and drawing ← Zig consumes returned spans
 - [ ] Import the header from Zig and link the local archive through to the final app. Check launch and shutdown. Put the renderer hook behind a disabled-by-default switch. Leave package distribution for phase 5.
 - [ ] Before a compatible run splits, pass the visible UTF-8 and source columns into the adapter. Use the returned spans to keep the group together for shaping. Preserve the original grid and existing fallback on layout errors. If the grid has already dropped a scalar, record and resolve that first.
 - [ ] For the test fixture only, trace entry into Go, returned byte and column spans, and the shaping run that consumed them. Count calls on a fresh render with the switch on and off. Never log arbitrary terminal contents.
+
+### Verify each connection before continuing
+
+- [ ] **M2a — Go.** Test both [column maps](architecture.md#worked-mapping) for `Aក្រB`. Confirm the same byte range and two different host-provided end columns.
+- [ ] **M2b — C and Zig.** Pass those inputs through the real archive. Verify parity with Go, an undersized output buffer and invalid offsets before linking Ghostty.
+- [ ] **M2c — Application.** Launch the linked app, verify enable and disable behavior, then exit and relaunch. Capture a fixture trace that confirms the renderer consumes the result.
+- [ ] **M2d — Visible behavior.** Complete all four live checks below. Repeat after a clean rebuild. Fix a failed connection and rerun its checks before moving to the next one.
 
 ### Reproduce in the running terminal
 
@@ -128,6 +164,8 @@ Record the host and engine commits, OS, CPU, compiler flags, font, fixtures, raw
 - If Go-specific costs still miss the targets or a required host cannot accept the runtime or build dependencies, prototype only the affected core in Rust. Reuse the same header, fixtures and host adapter. Adopt the port only if it resolves the documented blocker and passes the same checks.
 - If a host cannot be tested, leave its decision open. Keep the current CLI available throughout.
 
+**Exit when** each proposed release target has a documented decision supported by repeatable measurements and host checks. Optimization and comparison decisions require another run. Keep targets with insufficient evidence out of the release set. If the implementation changes, repeat M2–M5 for affected hosts before accepting the new baseline.
+
 ### Option B after a Rust decision
 
 Continue with Option C unless the phase 6 report records an explicit decision to switch to Rust based on benchmark and host evidence. A faster KTE microbenchmark or a decision to compare Rust alone does not trigger Option B.
@@ -136,8 +174,10 @@ After a switch decision, evaluate reusing KTE's `kte-unicode` segmentation with 
 
 ## 7. Decide whether to enable by default
 
-- [ ] Stage versioned SDK packages in `release-sdk.yml`. Check API compatibility with the previous supported version when available. Publish only verified targets with checksums, source instructions and rollback guidance.
+- [ ] Stage versioned SDK packages in `release-sdk.yml`. Check API compatibility with the previous supported version when available. Prepare checksums, source instructions and rollback guidance for verified targets.
 - [ ] Publish the [performance comparison](requirements.md#performance-checks) and visual results for each tested backend. Mark any untested platform explicitly.
 - [ ] Verify shell editing, Neovim, selection and copying across wrapped rows. Ask a Khmer reader to review the visual samples.
 - [ ] Document installation, supported targets, licensing for redistributed fixtures and fonts, and the feature switch for rollback.
 - [ ] Keep adaptive cell widths out of this release. Revisit them only with a separate design covering the grid, cursor, application width assumptions and reflow.
+
+**Exit when** a clean installation of the staged candidate passes R1–R7 and I1–I7 for every advertised combination, the selected engine still meets the recorded budgets, and the feature-disable and rollback rehearsals pass. Record the default setting and release decision before publishing. Exclude unverified targets.
