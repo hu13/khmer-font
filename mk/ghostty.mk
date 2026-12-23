@@ -29,3 +29,11 @@ EXTRA_HEIGHT ?= 0
 ghostty-natural: require-apps require-corpus ## Compare natural advances with stock at matched EXTRA_HEIGHT percent
 	@mkdir -p "$$(dirname "$(CAPTURES)")"
 	$(PYTHON) -B $(GHOSTTY)/corpus.py --natural --extra-height "$(EXTRA_HEIGHT)" "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"
+
+.PHONY: ghostty-rows
+REPEATS ?= 3
+POINTS ?= 18
+STYLE ?= regular
+ghostty-rows: require-apps require-corpus ## Check automatic row metrics and repeated full-window captures (Pillow)
+	@mkdir -p "$$(dirname "$(CAPTURES)")"
+	$(PYTHON) -B $(GHOSTTY)/corpus.py --auto --repeats "$(REPEATS)" --points "$(POINTS)" --style "$(STYLE)" $(if $(FAMILY),--family "$(FAMILY)") "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"

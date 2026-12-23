@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import termios
 
 
 PAGES = ((1, 12), (13, 16), (17, 25), (26, 34))
@@ -13,14 +14,27 @@ SHA256 = "9b1c7a810d4c38f8d5345fe5748ddd9b9c935c73252bb9aefe2f89a37e737977"
 
 
 def show(source, prefix):
+    # The fixture owns a short-lived PTY. Never echo incidental keystrokes
+    # into a screenshot or read the user's input.
+    attrs = termios.tcgetattr(0)
+    attrs[3] &= ~(termios.ICANON | termios.ECHO | termios.ECHONL)
+    termios.tcsetattr(0, termios.TCSAFLUSH, attrs)
     data = source.read_bytes()
     if hashlib.sha256(data).hexdigest() != SHA256:
         raise ValueError("Expected the pinned KTE corpus")
     rows = json.loads(data)
     time.sleep(0.5)
+    style = os.environ.get("KTE_LIVE_STYLE", "regular")
+    codes = {"regular": "0", "bold": "1", "italic": "3", "bold-italic": "1;3"}
+    def styled(text):
+        if style == "mixed":
+            return " ".join(f"\033[{list(codes.values())[i % 4]}m{word}"
+                            for i, word in enumerate(text.split(" ")))
+        return f"\033[{codes[style]}m{text}"
+
     for page, (start, end) in enumerate(PAGES):
         text = "\033[?25l\033[2J\033[H" + "\r\n".join(
-            "\033[36m%02d  \033[0m" % n + rows[n - 1]["text"]
+            "\033[36m%02d  \033[0m" % n + styled(rows[n - 1]["text"]) + "\033[0m"
             for n in range(start, end + 1)
         )
         os.write(1, text.encode())
@@ -85,15 +99,22 @@ dlg.querySelector('button').onclick=()=>dlg.close();
 
 
 
-def capture(base, patched, source, out, natural=False, extra_height=0):
+def capture(base, patched, source, out, natural=False, extra_height=0, *, repeats=0, points=18, style="regular", auto=False, family=None):
+    if repeats:
+        from PIL import Image, ImageChops
     out.mkdir()
     here = Path(__file__).resolve()
     helper = out / "window"
     subprocess.run(["swiftc", here.with_name("window.swift"), "-o", helper], check=True)
+    # Leave room for the window on a 2x display at 32 pt. The longest
+    # page has 12 rows and no trailing newline.
+    grid_rows = 12 if points == 32 or family == "Khmer Sangam MN" else 14
     dimensions = None
-    for mode in ("baseline", "off", "mapping", "embedded"):
+    modes = ["embedded"] * repeats if repeats else ("baseline", "off", "mapping", "embedded")
+    for attempt, mode in enumerate(modes):
+        label = f"run{attempt}-" if repeats else mode
         env = dict(os.environ, GHOSTTY_LOG="stderr")
-        for flag in ("KHMER_POC", "KHMER_POC_FAIL", "KHMER_POC_TRACE", "KHMER_MAPPING_ONLY", "KHMER_NATURAL"):
+        for flag in ("KHMER_POC", "KHMER_POC_FAIL", "KHMER_POC_TRACE", "KHMER_MAPPING_ONLY", "KHMER_NATURAL", "KHMER_AUTO_ROWS"):
             env.pop(flag, None)
         if mode in ("mapping", "embedded"):
             env.update(KHMER_POC="1", KHMER_POC_TRACE="1")
@@ -101,23 +122,27 @@ def capture(base, patched, source, out, natural=False, extra_height=0):
             env["KHMER_MAPPING_ONLY"] = "1"
         if natural and mode == "embedded":
             env["KHMER_NATURAL"] = "1"
+        env["KTE_LIVE_STYLE"] = style
+        if auto:
+            env["KHMER_AUTO_ROWS"] = "1"
         args = [
             base if mode == "baseline" else patched,
             "--config-default-files=false", "--window-save-state=never",
             "--shell-integration=none", "--quit-after-last-window-closed=true",
-            "--window-width=56", "--window-height=14", "--font-size=18",
-            "--window-inherit-font-size=false",
+            "--window-width=56", f"--window-height={grid_rows}", f"--font-size={points}",
+            "--window-inherit-font-size=false", "--resize-overlay=never",
+            *([f"--font-codepoint-map=U+1780-U+17FF={family}"] if family else []),
             *(["--window-decoration=none"] if natural else []),
             *([f"--adjust-cell-height={extra_height}%"] if extra_height else []),
             "-e", "/bin/zsh", "-f", "-c", 'exec /usr/bin/python3 "$@"',
-            "fixture", here, "--show", source, out / mode,
+            "fixture", here, "--show", source, out / label,
         ]
-        with (out / f"{mode}.log").open("w") as log, subprocess.Popen(
+        with (out / f"{label}.log").open("w") as log, subprocess.Popen(
             args, env=env, stdout=log, stderr=subprocess.STDOUT
         ) as app:
             try:
                 for index in range(len(PAGES)):
-                    prefix = out / f"{mode}{index}"
+                    prefix = out / f"{label}{index}"
                     ready = prefix.with_suffix(".ready")
                     for _ in range(200):
                         if ready.exists():
@@ -130,7 +155,7 @@ def capture(base, patched, source, out, natural=False, extra_height=0):
                     time.sleep(1.5 if index == 0 else 0.6)
                     target = prefix.with_suffix(".png")
                     previous = None
-                    for _ in range(20):
+                    for _ in range(35):
                         wid = subprocess.check_output([helper, str(app.pid)], text=True).strip()
                         if not wid.isdigit() or int(wid) == 0:
                             time.sleep(0.3)
@@ -146,6 +171,9 @@ def capture(base, patched, source, out, natural=False, extra_height=0):
                             previous = None
                             time.sleep(0.35)
                             continue
+                        if repeats:
+                            with Image.open(target) as shot_image:
+                                frame = shot_image.convert("RGBA").tobytes()
                         if previous == frame:
                             dimensions = size
                             break
@@ -159,8 +187,39 @@ def capture(base, patched, source, out, natural=False, extra_height=0):
             finally:
                 if app.poll() is None:
                     app.kill()
-        if mode in ("mapping", "embedded") and "khmer-poc: groups=1" not in (out / f"{mode}.log").read_text():
+        if mode in ("mapping", "embedded") and "khmer-poc: groups=1" not in (out / f"{label}.log").read_text():
             raise RuntimeError(f"Missing mapping trace in {mode}")
+        if repeats:
+            log_text = (out / f"{label}.log").read_text()
+            if auto and "auto_rows=true" not in log_text:
+                raise RuntimeError("Missing grid measurement")
+            if not auto and "natural=true" not in log_text:
+                raise RuntimeError("Missing natural placement")
+    if repeats:
+        differences = []
+        for page in range(len(PAGES)):
+            with Image.open(out / f"run0-{page}.png") as first:
+                reference = first.convert("RGBA")
+            for run in range(1, repeats):
+                with Image.open(out / f"run{run}-{page}.png") as frame:
+                    delta = ImageChops.difference(reference, frame.convert("RGBA"))
+                boxes = [band.getbbox() for band in delta.split() if band.getbbox()]
+                if boxes:
+                    differences.append((run, page, boxes))
+        if differences:
+            raise RuntimeError(f"Decoded pixel changes {differences}")
+        if auto:
+            from clearance import clearance
+            metrics = [clearance(out, run, grid_rows) for run in range(repeats)]
+            if any(item != metrics[0] for item in metrics):
+                raise RuntimeError("Grid metrics changed across launches")
+            report = dict(points=points, style=style, family=family or "system", launches=repeats, rows=grid_rows, **metrics[0])
+            (out / "metrics.json").write_text(json.dumps(report) + "\n")
+            print(report)
+            if not report["probe_natural"]:
+                raise RuntimeError("Probe used host fallback. See metrics.json for row measurements.")
+        print(f"{points} pt {style}, {repeats} launches, all four pages identical")
+        return
     if natural and "khmer-poc: natural=true" not in (out / "embedded.log").read_text():
         raise RuntimeError("Natural advance probe did not reach Core Text")
     comparison(out, natural, extra_height)
@@ -184,5 +243,15 @@ if __name__ == "__main__":
                             help="stock executable, patched executable, KTE corpus, new results folder")
         parser.add_argument("--natural", action="store_true")
         parser.add_argument("--extra-height", type=int, default=0)
+        parser.add_argument("--repeats", type=int, choices=range(2, 11))
+        parser.add_argument("--auto", action="store_true")
+        parser.add_argument("--points", type=int, choices=(18, 24, 32), default=18)
+        parser.add_argument("--style", choices=("regular", "bold", "italic", "bold-italic", "mixed"), default="regular")
+        parser.add_argument("--family", choices=("Khmer MN", "Khmer Sangam MN"))
         args = parser.parse_args()
-        capture(*(p.resolve() for p in args.paths), natural=args.natural, extra_height=args.extra_height)
+        if (args.auto or args.family or args.points != 18 or args.style != "regular") and not args.repeats:
+            parser.error("live metrics and styles require --repeats")
+        if args.auto and args.extra_height:
+            parser.error("automatic rows require unmodified height")
+        capture(*(p.resolve() for p in args.paths), natural=args.natural or bool(args.repeats), extra_height=args.extra_height,
+                repeats=args.repeats, auto=args.auto, family=args.family, points=args.points, style=args.style)

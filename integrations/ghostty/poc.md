@@ -136,3 +136,40 @@ The rebuilt app passed the cursor and forced-error probes. All eight disabled an
 | 22 × 76 px | [Extra height](evidence/76-baseline.png) | [Extra height](evidence/76-embedded.png) | 3/4 |
 
 The 13–16 images repeated byte-for-byte across two builds at each height. PNG differences for 17–25 at both heights and 26–34 at 76 px need [repeatability checks](https://github.com/hu13/khmer-font/issues/23). Page differences alone do not prove better placement. The extra height is a manual diagnostic setting. M2d remains open.
+
+## Automatic row experiment
+
+Build the pinned macOS host as above. Set KHMER_POC=1, KHMER_NATURAL=1 and KHMER_AUTO_ROWS=1 together to opt in. No cell-height adjustment is needed. The default, mapping-only and original natural controls keep their existing metrics.
+
+At grid creation the patch resolves U+1780 for four requested styles and measures a short Khmer probe using Core Text glyph paths. It reserves the largest ascent and descent, with a margin of one ninth of the largest em rounded up plus one raster pixel per edge. This scales the offline 18 pt clearance allowance with the resolved face. The host can keep a larger existing margin. The resulting baseline is measured from the bottom. Decorations move with the baseline. A new grid recomputes measurements. No per-frame font measurement or source newline is added.
+
+This is a conservative sample-based estimate. Every row in that grid expands, including ASCII-only rows. It can reduce visible lines and cannot guarantee bounds for arbitrary fallback fonts. The 18 pt system fallback resolved to Khmer MN at 44.46 device pixels per em, which explains why the live height exceeds the offline control. Check startup cost, scale changes, scroll and selection before enabling it by default.
+
+### Live clearance checks
+
+Use Python with Pillow and fresh capture directories. The target sets all three flags and records metrics.json. Run the controls without --auto using the same executables and corpus.
+
+```sh
+python3 -B integrations/ghostty/test_clearance.py
+make ghostty-rows CAPTURES=bin/live/rows
+make ghostty-rows CAPTURES=bin/live/bold POINTS=24 STYLE=bold REPEATS=2
+make ghostty-rows CAPTURES=bin/live/slant POINTS=32 STYLE=bold-italic REPEATS=2
+make ghostty-rows CAPTURES=bin/live/mixed STYLE=mixed REPEATS=2
+make ghostty-rows CAPTURES=bin/live/sangam FAMILY="Khmer Sangam MN" REPEATS=2
+python3 -B integrations/ghostty/corpus.py --repeats 2 "$BASE_APP" "$PATCHED_APP" "$KTE_CORPUS" bin/live/control
+python3 -B integrations/ghostty/corpus.py --repeats 2 --extra-height 59 "$BASE_APP" "$PATCHED_APP" "$KTE_CORPUS" bin/live/control76
+```
+
+The test compares every decoded RGBA pixel across launches. A noncanonical fixture PTY prevents echoed input and Ghostty's password indicator. Resize overlays are disabled. The 32 pt and Sangam tests request 12 rows to fit the display. Other tests use 14. The clearance check rejects incomplete geometry, missing rows, inconsistent metrics and ink reaching a row edge. It counts blank pixels between consecutive row bounding boxes using luminance more than ten levels above the dark background. This cannot detect a missing glyph, horizontal collision or clipping that happened before drawing.
+
+On macOS 27.2.1 arm64, Ghostty 3b9972e41e76, Core Text and Metal, 2× display, the four page minima below cover samples 1–12, 13–16, 17–25 and 26–34. Each passing case reproduced across fresh launches.
+
+| Requested style | Launches | Cell px | Baseline px | Clear gaps px |
+| --- | ---: | --- | ---: | --- |
+| [18 pt regular](evidence/auto-18.png) | 3 | 22 × 93 | 44 | 13, 12, 42, 33 |
+| 18 pt italic | 2 | 22 × 93 | 44 | 13, 12, 42, 33 |
+| 18 pt mixed words | 2 | 22 × 93 | 44 | 13, 12, 42, 33 |
+| 24 pt bold | 2 | 29 × 123 | 58 | 16, 16, 54, 43 |
+| 32 pt bold italic | 2 | 38 × 163 | 77 | 21, 20, 72, 57 |
+
+Requested italic and regular produced identical pixels on pages 13–16 and 17–25. Confirm actual face selection in [#24](https://github.com/hu13/khmer-font/issues/24). Explicit 18 pt Khmer Sangam MN produced a 22 × 153 grid, baseline 64 and gaps of 25, 22, 62 and 50 in one capture. The ក្រ probe reported natural=false. This case fails the placement gate even with ample vertical room. Keep the host fallback pending [#17](https://github.com/hu13/khmer-font/issues/17).

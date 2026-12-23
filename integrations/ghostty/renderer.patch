@@ -26,6 +26,63 @@ index 689e1dde9..6b3dcc43b 100644
      try translate_c.addImportToModule(b, "locale-c", step.root_module, .{
          .source = .{ .file = b.path("src/os/locale.c") },
          .target = target,
+diff --git a/src/font/SharedGrid.zig b/src/font/SharedGrid.zig
+index 700a16fe7..0cba0a79f 100644
+--- a/src/font/SharedGrid.zig
++++ b/src/font/SharedGrid.zig
+@@ -127,6 +127,11 @@ pub fn init(
+     // Initialize our metrics.
+     try tw.check(.reload_metrics);
+     try result.reloadMetrics();
++    if (comptime @import("builtin").os.tag == .macos and @hasField(Face, "font")) {
++        const flags = @import("../global.zig").khmer;
++        if (flags.enabled and flags.natural and flags.auto_rows and !flags.mapping_only)
++            result.reserveKhmerRows(alloc, flags.trace) catch {};
++    }
+
+     return result;
+ }
+@@ -778,3 +783,40 @@ test "init error" {
+         );
+     }
+ }
++
++// Probe once per font grid, outside shaping and painting. A new size,
++// scale or font selection creates a new grid. Keep host metrics on error.
++fn reserveKhmerRows(self: *SharedGrid, alloc: Allocator, trace: bool) !void {
++    const mac = @import("macos");
++    const sample = try mac.foundation.String.createWithBytes("ក ក្រ ស្ត្រី កើត ក្នុង សិទ្ធិ សេចក្ដីថ្លៃថ្នូរ គ្រប់ វិចារណញ្ញាណ សតិសម្បជញ្ញៈ ប្រព្រឹត្ត ប្អូន ខ្ញុំ រៀន កម្ពុជា ព្រះ ពិភពលោក", .utf8, false);
++    defer sample.release();
++    var above: f64 = 0;
++    var below: f64 = 0;
++    var em: f64 = 0;
++    for ([_]font.Style{ .regular, .bold, .italic, .bold_italic }) |style| {
++        const idx = self.resolver.getIndex(alloc, 0x1780, style, null) orelse return;
++        if (idx.special() != null) return;
++        const face = try self.resolver.collection.getFace(idx);
++        const attrs = try mac.foundation.Dictionary.create(&.{mac.text.StringAttribute.font.key()}, &.{face.font});
++        defer attrs.release();
++        const text = try mac.foundation.AttributedString.create(sample, attrs);
++        defer text.release();
++        const line = try mac.text.Line.createWithAttributedString(text);
++        defer line.release();
++        const box = line.getBoundsWithOptions(.{ .glyph_path_bounds = true });
++        above = @max(above, box.origin.y + box.size.height);
++        below = @max(below, -box.origin.y);
++        em = @max(em, face.font.getSize());
++    }
++    const m = &self.metrics;
++    const pad = @import("shaper/khmer_layout.zig").rowPadding(m.cell_height, m.cell_baseline, above, below, em) orelse return;
++    m.cell_height += pad.top + pad.bottom;
++    m.cell_baseline += pad.bottom;
++    m.face_y += @floatFromInt(pad.bottom);
++    m.underline_position +|= pad.top;
++    m.strikethrough_position +|= pad.top;
++    m.overline_position +|= @intCast(pad.top);
++    self.resolver.collection.metrics = m.*;
++    self.resolver.sprite = .{ .metrics = m.* };
++    if (trace) std.log.info("khmer-poc: auto_rows=true height={d} baseline={d} above={d} below={d} em={d}", .{ m.cell_height, m.cell_baseline, above, below, em });
++}
 diff --git a/src/font/shaper/coretext.zig b/src/font/shaper/coretext.zig
 index 17a819721..d6e3db61e 100644
 --- a/src/font/shaper/coretext.zig
@@ -179,16 +236,17 @@ index fb12036c4..1dddd1909 100644
          autoHash(hasher, cp);
          autoHash(hasher, cluster);
 diff --git a/src/global.zig b/src/global.zig
-index 8b0612ee7..90e1de8c6 100644
+index 8b0612ee7..b918718e7 100644
 --- a/src/global.zig
 +++ b/src/global.zig
-@@ -51,8 +51,29 @@ pub const InitOpts = union(enum) {
+@@ -51,8 +51,31 @@ pub const InitOpts = union(enum) {
      },
  };
 
 +// Read the prototype flags once, before any render threads start.
 +pub var khmer: struct {
 +    enabled: bool = false,
++    auto_rows: bool = false,
 +    natural: bool = false,
 +    mapping_only: bool = false,
 +    trace: bool = false,
@@ -204,6 +262,7 @@ index 8b0612ee7..90e1de8c6 100644
  pub fn init(opts: InitOpts) !void {
 +    khmer = .{
 +        .enabled = khmerFlag("KHMER_POC"),
++        .auto_rows = khmerFlag("KHMER_AUTO_ROWS"),
 +        .natural = khmerFlag("KHMER_NATURAL"),
 +        .mapping_only = khmerFlag("KHMER_MAPPING_ONLY"),
 +        .trace = khmerFlag("KHMER_POC_TRACE"),

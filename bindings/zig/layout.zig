@@ -146,3 +146,26 @@ test "natural placement requires the whole run to fit" {
     try std.testing.expect(!fitsRun(&pos, &adv, 22, 0));
     try std.testing.expect(!fitsRun(&pos, &adv, 22, 2000));
 }
+
+/// Extra pixels on each side of a fixed grid baseline. Never shrink the host.
+pub fn rowPadding(height: u32, baseline: u32, ascent: f64, descent: f64, em: f64) ?struct { top: u32, bottom: u32 } {
+    if (height == 0 or baseline > height or !(em > 0 and em <= 4096 and
+        ascent > 0 and descent >= 0 and ascent <= 4 * em and descent <= 4 * em)) return null;
+    const margin = @ceil(em / 9) + 1;
+    const above: u32 = @intFromFloat(@ceil(ascent) + margin);
+    const below: u32 = @intFromFloat(@ceil(descent) + margin);
+    const top = above -| (height - baseline);
+    const bottom = below -| baseline;
+    if (height +| top +| bottom > 32767) return null;
+    return .{ .top = top, .bottom = bottom };
+}
+
+test "row clearance preserves the host and expands each edge independently" {
+    const pad = rowPadding(48, 12, 38, 28, 36).?;
+    try std.testing.expectEqual(@as(u32, 7), pad.top);
+    try std.testing.expectEqual(@as(u32, 21), pad.bottom);
+    const again = rowPadding(76, 33, 38, 28, 36).?;
+    try std.testing.expect(again.top == 0 and again.bottom == 0);
+    try std.testing.expect(rowPadding(48, 49, 38, 28, 36) == null);
+    try std.testing.expect(rowPadding(48, 12, std.math.nan(f64), 28, 36) == null);
+}
