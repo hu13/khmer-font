@@ -64,7 +64,12 @@ type Screen struct {
 	sstyle   Style
 	sVisible bool
 
-	widths string // which Khmer signs take a column: "mac" none, "linux" vowels, "windows" all
+	widths string // "mac" no spacing vowels, "linux" spacing vowels, "windows" all signs
+
+	// CountSpacingVowels overrides the spacing vowel rule for foreground jobs.
+	// Query only when needed, at most once per Write.
+	CountSpacingVowels         func() bool
+	checkVowels, spacingVowels bool
 }
 
 // New makes a screen. widths is "mac", "linux", "windows" or "" for this computer's rule.
@@ -76,6 +81,7 @@ func New(cols, rows int, widths string) *Screen {
 		}
 	}
 	s := &Screen{cols: cols, height: rows, wrap: true, cursorOn: true, sVisible: true, sx: -1, sy: -1, widths: widths}
+	s.spacingVowels = widths == "linux"
 	s.Reply = func(string) {}
 	s.main, s.alt = newGrid(cols, rows), newGrid(cols, rows)
 	s.grid = &s.main
@@ -224,7 +230,11 @@ func (s *Screen) runeWidth(r rune) int {
 			return 1
 		}
 		spacing := r == 0x17B6 || r >= 0x17BE && r <= 0x17C5 || r == 0x17C7 || r == 0x17C8
-		if s.widths == "windows" || s.widths == "linux" && spacing {
+		if spacing && s.checkVowels {
+			s.spacingVowels = s.CountSpacingVowels()
+			s.checkVowels = false
+		}
+		if s.widths == "windows" || s.spacingVowels && spacing {
 			return 1
 		}
 		return 0

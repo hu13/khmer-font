@@ -25,6 +25,7 @@ const maxSequence = 8 << 20 // images can be large
 
 // Write feeds program output into the screen.
 func (s *Screen) Write(data []byte) {
+	s.checkVowels = s.CountSpacingVowels != nil
 	for _, b := range data {
 		s.feed(b)
 	}
