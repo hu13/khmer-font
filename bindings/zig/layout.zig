@@ -108,3 +108,10 @@ test "shaper anchors subscripts without moving the next glyph" {
     try std.testing.expectEqualSlices(u32, &.{ 0, 1, 1, 1, 3 }, run.columns[0..5]);
     try std.testing.expectEqualSlices(u21, &.{ 'A', 'ក', '្', 'រ', 'B' }, run.points[0..5]);
 }
+
+test "wide grapheme keeps two host cells even with only one scalar origin" {
+    var run: Run = .{};
+    for ([_]u21{ 'ក', '្', 'រ' }) |cp| try std.testing.expect(run.append(cp, 0));
+    try std.testing.expectEqual(1, try run.map(2));
+    try std.testing.expectEqualSlices(u32, &.{ 0, 0, 0, 2 }, run.columns[0..4]);
+}
