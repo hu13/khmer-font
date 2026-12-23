@@ -1,0 +1,56 @@
+[
+  {
+    "version": "installed",
+    "trial": 1,
+    "seconds": 32.7543,
+    "bytes": 27320663,
+    "sha256": "9ab1fa3465795dafbecd07d99a1809be4ce404beadb8916a12770045c66b2771",
+    "last": 27320380,
+    "lines": 100001
+  },
+  {
+    "version": "optimized",
+    "trial": 1,
+    "seconds": 8.4683,
+    "bytes": 27320663,
+    "sha256": "9ab1fa3465795dafbecd07d99a1809be4ce404beadb8916a12770045c66b2771",
+    "last": 27320380,
+    "lines": 100001
+  },
+  {
+    "version": "optimized",
+    "trial": 2,
+    "seconds": 8.4315,
+    "bytes": 27320663,
+    "sha256": "9ab1fa3465795dafbecd07d99a1809be4ce404beadb8916a12770045c66b2771",
+    "last": 27320380,
+    "lines": 100001
+  },
+  {
+    "version": "installed",
+    "trial": 2,
+    "seconds": 32.7598,
+    "bytes": 27320663,
+    "sha256": "9ab1fa3465795dafbecd07d99a1809be4ce404beadb8916a12770045c66b2771",
+    "last": 27320380,
+    "lines": 100001
+  },
+  {
+    "version": "installed",
+    "trial": 3,
+    "seconds": 33.2951,
+    "bytes": 27320663,
+    "sha256": "9ab1fa3465795dafbecd07d99a1809be4ce404beadb8916a12770045c66b2771",
+    "last": 27320380,
+    "lines": 100001
+  },
+  {
+    "version": "optimized",
+    "trial": 3,
+    "seconds": 8.3897,
+    "bytes": 27320663,
+    "sha256": "9ab1fa3465795dafbecd07d99a1809be4ce404beadb8916a12770045c66b2771",
+    "last": 27320380,
+    "lines": 100001
+  }
+]
