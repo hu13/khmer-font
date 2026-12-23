@@ -4,7 +4,7 @@
 
 **Proposal.** Build one Khmer segmentation and cell-mapping engine in Go. The CLI can use it directly. Warp and Ghostty can link a target-specific static archive through a versioned C interface. Keep Go if the integration meets the [benchmark and packaging criteria](build-plan.md#6-decide-whether-to-keep-go).
 
-The first deliverable is a native caller that maps `Aក្រB` correctly without starting a shell, loading the Khmer Cells table or installing a font. The packages and commands below describe planned work.
+The first deliverable is a [live Ghostty integration](build-plan.md#2-first-end-to-end-proof-of-concept-in-ghostty) that renders `Aក្រB` using the Go engine through Zig and the C ABI. The engine never launches a shell, loads the Khmer Cells table or installs fonts. The packages and commands below describe planned work.
 
 Follow [Option C](build-plan.md#0-evaluate-existing-engines). Keep KTE in a separate evaluation checkout. [Option B](build-plan.md#option-b-after-a-rust-decision) would reuse KTE segmentation only if selected after a decision to switch to Rust.
 

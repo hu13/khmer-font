@@ -22,31 +22,51 @@ Each phase should produce a reviewable change on the fork. The commands below de
 - [ ] Turn phase 0 discrepancies into independently justified regression cases. Preserve the source case ID and rationale.
 - [ ] Encode the [minimum fixtures](requirements.md#minimum-fixture-set) as UTF-8 JSON with text, scalar cell offsets, expected byte and column ranges, and a short rationale.
 - [ ] Compare group boundaries with Go's `Next`. Record deliberate differences, especially join controls and orphan marks. Keep native expectations separate from generated font pieces.
-- [ ] Capture screenshots of the first available host (Warp by default) and source cell maps before changing the renderer.
+- [ ] Build the pinned Ghostty revision from phase 2 without modifications. Capture its baseline screenshots, source cell maps, font, backend and grid dimensions for the same test input.
 
 **Exit when** the fixtures can identify a lost character, an incorrect run boundary and a shifted column independently.
 
-## 2. Prove the Warp integration
+## 2. First end-to-end proof of concept in Ghostty
 
-- [ ] Reproduce the [Warp baseline](https://github.com/hu13/warp/commit/f0c8b7f723b799b1939508d8784fbb32243638e4) before patching. Check [Warp licensing](https://github.com/hu13/warp/blob/f0c8b7f723b799b1939508d8784fbb32243638e4/README.md#licensing) and file notices before redistributing changes. The README distinguishes the MIT UI framework from the AGPLv3 application. Keep host patches separate from the engine and document applicable distribution terms. If patch publication is unresolved, share only original reproduction instructions and revision references.
-- [ ] Trace `app/src/terminal/grid_renderer.rs` through `AttributedStringBuilder`, its character-to-cell map and `layout_line`. Confirm which units the host uses before converting indices.
-- [ ] Run the [first experiment](README.md#first-experiment) behind a disabled-by-default switch. Check whether fallback font selection, cursor styling or per-cell rendering breaks the group.
-- [ ] Test both `render_grid_with_ligatures` and `render_grid_without_ligatures`. Preserve secret redaction and the original ASCII path.
-- [ ] Record the smallest change that fixes the example, remaining limitations and which operations both hosts can reuse.
+**Goal** — Show that the running Ghostty application uses real Go layout results to render Khmer. Start on macOS arm64 with a Khmer-capable font. Keep the original shell configuration untouched by launching a clean test shell such as `/bin/zsh -f` without the Khmer Font wrapper.
 
-If Warp access, build constraints or distribution requirements block the prototype, run the phase 4 Ghostty experiment first. Use Ghostty for the phase 3 archive test and revisit Warp as the second host. Record the blocked host as unverified. A successful first host cannot qualify the other.
+```text
+shell output → Ghostty grid → Zig adapter → khmer_layout_v1 → Go LayoutInto
+screen pixels ← native shaping and drawing ← Zig consumes returned spans
+```
 
-**Exit when** the experiment shows where information is lost and demonstrates correct positioning of the following character. If the host loses input before shaping, resolve that first.
+- [ ] Start with Ghostty revision `3b9972e41e76`. Record any change to this baseline. Inspect [shape.zig](https://github.com/ghostty-org/ghostty/blob/3b9972e41e7644502d808d324c3ba61697d490cd/src/font/shape.zig) and [run.zig](https://github.com/ghostty-org/ghostty/blob/3b9972e41e7644502d808d324c3ba61697d490cd/src/font/shaper/run.zig). Verify how font selection and cursor boundaries split runs before selecting a hook.
+- [ ] Implement the smallest real segmentation and host-cell mapping path in `engine/` and export it from `ffi/go/` using the [native contract](architecture.md#native-boundary). Build the archive with the [Go build commands](go-core-build-architecture.md#native-interface-and-build). Use actual input and offsets throughout.
+- [ ] Import the header from Zig and link the local archive through to the final app. Check launch and shutdown. Put the renderer hook behind a disabled-by-default switch. Leave package distribution for phase 5.
+- [ ] Before a compatible run splits, pass the visible UTF-8 and source columns into the adapter. Use the returned spans to keep the group together for shaping. Preserve the original grid and existing fallback on layout errors. If the grid has already dropped a scalar, record and resolve that first.
+- [ ] For the test fixture only, trace entry into Go, returned byte and column spans, and the shaping run that consumed them. Count calls on a fresh render with the switch on and off. Never log arbitrary terminal contents.
 
-## 3. Build the Go prototype
+### Reproduce in the running terminal
+
+Run the same command with the feature disabled and enabled, using the same font and grid.
+
+```sh
+printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII only'
+```
+
+| Check | Evidence required |
+| --- | --- |
+| Actual integration | Trace a Go result through Zig to the drawn run. Disabling the hook produces zero engine calls. An isolated C or Zig smoke test alone cannot pass. |
+| Khmer output | Verify the subscript and marks visually against native shaping. For `Aក្រB` confirm the Khmer span covers UTF-8 bytes [1, 10) relative to the full fixture. Preserve the original column of B. |
+| Interaction | Select and copy the fixture byte-for-byte. Check the cursor after B and repeat after resizing and redrawing. |
+| Isolation | The ASCII-only row bypasses Go. Force one layout error and verify the existing renderer takes over without losing text or crashing. |
+
+**Exit when** `integrations/ghostty/poc.md` records both revisions, toolchains, exact build and launch commands, switch settings, a reproducible patch or commit, fixture traces and paired screenshots. Record which checks passed. Keep this milestone open until the live app passes all four checks. Complete it before starting Warp or SDK packaging.
+
+## 3. Harden the Go core and Ghostty integration
 
 Follow the [Go core build architecture](go-core-build-architecture.md) for package boundaries, buffer ownership and native build checks.
 
-- [ ] Implement the [Go contract](architecture.md#proposed-go-contract) in `engine/`. Share segmentation rules with the CLI while keeping the generated font table, screen model and PTY out of the archive.
+- [ ] Complete the [Go contract](architecture.md#proposed-go-contract) in `engine/`. Share segmentation rules with the CLI while keeping the generated font table, screen model and PTY out of the archive.
 - [ ] Repeat the phase 0 segmentation comparison with the extracted Go engine and record any changes from the legacy implementation.
 - [ ] Run shared fixtures and fuzz invalid UTF-8, offset arrays, buffer lengths and long combining sequences. Verify concurrent calls with `go test -race ./engine`.
-- [ ] Add a cgo main package in `ffi/go/` with an empty main and an exported `khmer_layout_v1`. Build a static archive for the host platform. Check its generated header against the public header.
-- [ ] Assert the [C status and count contract](architecture.md#native-boundary) for sizing, exact capacity, short buffers, invalid input, overflow and repeated calls. Seed the count and output with sentinel values to reveal stale results. Link the archive into the first host through its wrapper (Rust for Warp, Zig for Ghostty) and repeat the baseline experiment.
+- [ ] Verify the phase 2 cgo export and its error handling. Build a static archive for the host platform. Check its generated header against the public header.
+- [ ] Assert the [C status and count contract](architecture.md#native-boundary) for sizing, exact capacity, short buffers, invalid input, overflow and repeated calls. Seed the count and output with sentinel values to reveal stale results. Repeat the end-to-end checks with the hardened archive.
 
 ```sh
 mkdir -p build
@@ -54,17 +74,19 @@ CGO_ENABLED=1 go build -buildmode=c-archive -o build/libkhmer.a ./ffi/go
 go test ./engine -run '^$' -bench . -benchmem -count 10
 ```
 
-**Exit when** the first host meets R1–R7, the Go CLI still builds independently and the native call can be measured separately from shaping.
+- [ ] Compare the Zig wrapper with the shared fixtures. Exercise CoreText on macOS and HarfBuzz on Linux. Verify cache invalidation and missing-font fallback.
 
-## 4. Verify the second host and Ghostty bindings
+**Exit when** Ghostty meets R1–R7, the Go CLI still builds independently and the native call can be measured separately from shaping.
 
-If Ghostty ran first, reuse its test evidence and complete the Warp checks from phase 2 with the Rust wrapper. Record any outstanding blocker before proceeding with packaging for the verified host.
+## 4. Verify Warp as the second host
 
-- [ ] Link the archive in a Zig smoke test using `@cImport`. Compare outputs with the Go fixtures and verify record layout.
-- [ ] Start with Ghostty revision `3b9972e41e76`. Record any change to this baseline. Inspect [shape.zig](https://github.com/ghostty-org/ghostty/blob/3b9972e41e7644502d808d324c3ba61697d490cd/src/font/shape.zig) and [run.zig](https://github.com/ghostty-org/ghostty/blob/3b9972e41e7644502d808d324c3ba61697d490cd/src/font/shaper/run.zig). Verify how font selection and cursor boundaries split runs before selecting a hook.
-- [ ] Pass the original text to the host shaper and map positions back to the row. Exercise CoreText on macOS and HarfBuzz on Linux. Verify cache invalidation and fallback with a missing Khmer font.
+- [ ] Reproduce the [Warp baseline](https://github.com/hu13/warp/commit/f0c8b7f723b799b1939508d8784fbb32243638e4) before patching. Check [Warp licensing](https://github.com/hu13/warp/blob/f0c8b7f723b799b1939508d8784fbb32243638e4/README.md#licensing) and file notices before redistributing changes. The README distinguishes the MIT UI framework from the AGPLv3 application. Keep host patches separate from the engine and document applicable distribution terms. If patch publication is unresolved, share only original reproduction instructions and revision references.
+- [ ] Trace `app/src/terminal/grid_renderer.rs` through `AttributedStringBuilder`, its character-to-cell map and `layout_line`. Confirm which units the host uses before converting indices.
+- [ ] Connect the Rust wrapper to the tested archive and replay the Ghostty fixtures in Warp behind a disabled-by-default switch. Check whether fallback font selection, cursor styling or per-cell rendering breaks the group.
+- [ ] Test both `render_grid_with_ligatures` and `render_grid_without_ligatures`. Preserve secret redaction and the original ASCII path.
+- [ ] Record the smallest change that fixes the example, remaining limitations and which operations both hosts can reuse.
 
-**Exit when** C, Rust and Zig callers agree with Go on every shared fixture and Ghostty passes the same rendering checks as Warp.
+**Exit when** Warp passes R1–R7 and the C, Rust and Zig callers agree with Go on the shared fixtures. Record blocked targets as unverified.
 
 ## 5. Package and test both integrations
 

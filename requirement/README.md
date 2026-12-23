@@ -4,7 +4,7 @@
 
 Start with [Phase 0](build-plan.md#0-evaluate-existing-engines). **Option C** keeps the Go engine independent and uses KTE for comparison. Revisit [Option B](build-plan.md#option-b-after-a-rust-decision) only if the benchmark review leads to a Rust switch.
 
-The first integration milestone is a Warp prototype that displays stacked Khmer correctly while preserving the terminal's original Unicode, cursor positions and selection. Use that prototype to determine which layout rules need to be shared with Ghostty.
+The first integration milestone is a [running Ghostty proof of concept](build-plan.md#2-first-end-to-end-proof-of-concept-in-ghostty) that displays stacked Khmer correctly while preserving the terminal's original Unicode, cursor positions and selection. Warp follows after Ghostty consumes real Go results through the Zig adapter and C ABI.
 
 | Document | What it covers |
 | --- | --- |
@@ -16,7 +16,7 @@ The first integration milestone is a Warp prototype that displays stacked Khmer 
 
 ## First experiment
 
-Render `Aក្រB` in Warp with a Khmer-capable font. Record each scalar's source cell, the shaping run boundaries, the resulting glyph positions and the column occupied by `B`. Compare the ordinary renderer with a version that keeps the Khmer sequence in one shaping run. Repeat with programming ligatures disabled.
+Render `Aក្រB` in Ghostty with a Khmer-capable font. Record each scalar's source cell, the shaping run boundaries, the resulting glyph positions and the column occupied by `B`. Compare the ordinary renderer with a version that keeps the Khmer sequence in one shaping run. Repeat with programming ligatures disabled.
 
 If the grid already lost a scalar before rendering, fix the host's input path first. If native shaping alone solves the issue, keep the library limited to the mapping and segmentation that the hosts actually need.
 
