@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"khmer-font/engine"
 )
 
 //go:embed pieces.txt
@@ -58,36 +60,15 @@ func MaxColumns(text string) int {
 }
 
 // Is reports whether r is a Khmer character.
-func Is(r rune) bool { return r >= 0x1780 && r <= 0x17FF || r >= 0x19E0 && r <= 0x19FF }
+func Is(r rune) bool { return engine.IsKhmer(r) }
 
 // IsMark reports whether r attaches to the letter before it.
-func IsMark(r rune) bool { return r >= 0x17B4 && r <= 0x17D3 || r == 0x17DD }
-
-func isBase(r rune) bool { return r >= 0x1780 && r <= 0x17B3 }
+func IsMark(r rune) bool { return engine.IsMark(r) }
 
 func ignorable(r rune) bool { return r >= 0x200B && r <= 0x200D || r == 0x17B4 || r == 0x17B5 }
 
 // Next returns the length in runes of the letter group at the start of text.
-func Next(text []rune) int {
-	if len(text) == 0 {
-		return 0
-	}
-	n := 1
-	if !isBase(text[0]) {
-		return n
-	}
-	for n < len(text) {
-		switch r := text[n]; {
-		case r == coeng && n+1 < len(text) && isBase(text[n+1]):
-			n += 2
-		case IsMark(r) || r == 0x200C || r == 0x200D:
-			n++
-		default:
-			return n
-		}
-	}
-	return n
-}
+func Next(text []rune) int { return engine.Next(text) }
 
 // Pieces returns the private characters that draw one letter group, one per column.
 func Pieces(group []rune) []rune {
