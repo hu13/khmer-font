@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from clearance import clearance
+from clearance import clearance, sample14_spaces
 
 
 class ClearanceTest(unittest.TestCase):
@@ -19,6 +19,13 @@ class ClearanceTest(unittest.TestCase):
             self.frame.paste(255, (30, y * 12 + 2, 48, y * 12 + 9))
         for page in range(4):
             self.frame.save(self.folder / f"run0-{page}.png")
+
+    def test_word_spacing(self):
+        images = Path(__file__).parent / "evidence"
+        self.assertEqual(sample14_spaces(images / "harfbuzz-18.png", 108, 173), [28, 25])
+        self.assertEqual(sample14_spaces(images / "auto-18.png", 84, 160), [29, 25])
+        with self.assertRaisesRegex(ValueError, "word boundaries"):
+            sample14_spaces(images / "auto-18-before.png", 101, 194)
 
     def test_gap(self):
         self.assertEqual(clearance(self.folder, 0, 12)["minimum_gaps"], [5] * 4)

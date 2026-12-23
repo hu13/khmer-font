@@ -169,3 +169,41 @@ test "row clearance preserves the host and expands each edge independently" {
     try std.testing.expect(rowPadding(48, 49, 38, 28, 36) == null);
     try std.testing.expect(rowPadding(48, 12, std.math.nan(f64), 28, 36) == null);
 }
+
+/// Translate native positions by the accumulated difference between terminal
+/// and font spaces. Validate the complete phrase before emitting any cells.
+pub const PhrasePen = struct {
+    shift: f64 = 0,
+
+    pub fn step(self: *PhrasePen, x: f64, advance: f64, space: bool, cell: f64) f64 {
+        const origin = x + self.shift;
+        if (space) self.shift += cell - advance;
+        return origin;
+    }
+};
+
+pub fn fitsPhrase(positions: anytype, advances: anytype, indices: anytype, points: anytype, cell: f64, columns: u16) bool {
+    const room = cell * @as(f64, @floatFromInt(columns));
+    if (positions.len == 0 or positions.len != advances.len or positions.len != indices.len or !(room > 0 and room <= 32767)) return false;
+    var pen: PhrasePen = .{};
+    for (positions, advances, indices) |p, a, i| {
+        if (i < 0 or i >= points.len) return false;
+        const space = points[@intCast(i)].codepoint == ' ';
+        const x = pen.step(p.x, a.width, space, cell);
+        const width = if (space) cell else a.width;
+        if (!(x >= 0 and a.width >= 0 and x + width <= room)) return false;
+    }
+    return true;
+}
+
+test "sample 14 shares unused advance and retains a full terminal space" {
+    const pos = [_]struct { x: f64 }{ .{ .x = 0 }, .{ .x = 505.75 }, .{ .x = 515.75 } };
+    const adv = [_]struct { width: f64 }{ .{ .width = 505.75 }, .{ .width = 10 }, .{ .width = 229.75 } };
+    const cps = [_]struct { codepoint: u32 }{ .{ .codepoint = 'ម' }, .{ .codepoint = ' ' }, .{ .codepoint = 'ន' } };
+    const indices = [_]usize{ 0, 1, 2 };
+    try std.testing.expect(fitsPhrase(&pos, &adv, &indices, &cps, 22, 36));
+    try std.testing.expect(!fitsPhrase(&pos, &adv, &indices, &cps, 22, 34));
+    var pen: PhrasePen = .{};
+    _ = pen.step(505.75, 10, true, 22);
+    try std.testing.expectEqual(@as(f64, 527.75), pen.step(515.75, 229.75, false, 22));
+}

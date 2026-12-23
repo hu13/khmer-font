@@ -41,3 +41,23 @@ def clearance(folder, run, grid_rows):
             raise ValueError(f"Missing fixture rows on page {page}")
         gaps.append(min(a[1] + b[0] for a, b in zip(rows, rows[1:])))
     return dict(probe_natural=natural == "true", width=width, height=height, baseline=baseline, minimum_gaps=gaps)
+
+
+def sample14_spaces(frame, top, bottom):
+    """Compare the first visual line of sample 14 with the 18 pt Khmer MN reference."""
+    # Exclude the row number and align on the first Khmer ink column. The
+    # offline panel and the live terminal have different outer padding.
+    with Image.open(frame) as shot:
+        band = shot.convert("L").crop((75, top, shot.width - 8, bottom))
+    columns = [x for x in range(band.width)
+               if band.crop((x, 0, x + 1, band.height)).getextrema()[1] > 115]
+    actual = [(a + 1 - columns[0], b - columns[0])
+              for a, b in zip(columns, columns[1:]) if b - a > 12]
+    # HarfBuzz spaced1.png, regular 18 pt. Allow one raster pixel per edge.
+    expected = [(503, 531), (754, 779)]
+    if len(actual) != len(expected) or any(
+        abs(x - y) > 1 for pair, target in zip(actual, expected)
+        for x, y in zip(pair, target)
+    ):
+        raise ValueError(f"Sample 14 word boundaries {actual}, expected {expected}")
+    return [end - start for start, end in actual]

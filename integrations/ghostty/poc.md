@@ -143,7 +143,7 @@ Build the pinned macOS host as above. Set KHMER_POC=1, KHMER_NATURAL=1 and KHMER
 
 At grid creation the patch resolves U+1780 for four requested styles and measures a short Khmer probe using Core Text glyph paths. It reserves the largest ascent and descent, with a margin of one ninth of the largest em rounded up plus one raster pixel per edge. This scales the offline 18 pt clearance allowance with the resolved face. The host can keep a larger existing margin. The resulting baseline is measured from the bottom. Decorations move with the baseline. A new grid recomputes measurements. No per-frame font measurement or source newline is added.
 
-This is a conservative sample-based estimate. Every row in that grid expands, including ASCII-only rows. It can reduce visible lines and cannot guarantee bounds for arbitrary fallback fonts. The 18 pt system fallback resolved to Khmer MN at 44.46 device pixels per em, which explains why the live height exceeds the offline control. Check startup cost, scale changes, scroll and selection before enabling it by default.
+This is a conservative sample-based estimate. Every row in that grid expands, including ASCII-only rows. It can reduce visible lines and cannot guarantee bounds for arbitrary fallback fonts. In 6d3fae3 the 18 pt fallback resolved to 44.46 px per em. The [phrase correction](#sample-14-word-spacing) now uses the requested 36 px em. Check startup cost, scale changes, scroll and selection before enabling it by default.
 
 ### Live clearance checks
 
@@ -162,14 +162,24 @@ python3 -B integrations/ghostty/corpus.py --repeats 2 --extra-height 59 "$BASE_A
 
 The test compares every decoded RGBA pixel across launches. A noncanonical fixture PTY prevents echoed input and Ghostty's password indicator. Resize overlays are disabled. The 32 pt and Sangam tests request 12 rows to fit the display. Other tests use 14. The clearance check rejects incomplete geometry, missing rows, inconsistent metrics and ink reaching a row edge. It counts blank pixels between consecutive row bounding boxes using luminance more than ten levels above the dark background. This cannot detect a missing glyph, horizontal collision or clipping that happened before drawing.
 
-On macOS 27.2.1 arm64, Ghostty 3b9972e41e76, Core Text and Metal, 2× display, the four page minima below cover samples 1–12, 13–16, 17–25 and 26–34. Each passing case reproduced across fresh launches.
+At revision 6d3fae3 on macOS 27.2.1 arm64, Ghostty 3b9972e41e76, Core Text and Metal, 2× display, the historical four page minima below cover samples 1–12, 13–16, 17–25 and 26–34. Each passing case reproduced across fresh launches.
 
 | Requested style | Launches | Cell px | Baseline px | Clear gaps px |
 | --- | ---: | --- | ---: | --- |
-| [18 pt regular](evidence/auto-18.png) | 3 | 22 × 93 | 44 | 13, 12, 42, 33 |
+| [18 pt regular](evidence/auto-18-before.png) | 3 | 22 × 93 | 44 | 13, 12, 42, 33 |
 | 18 pt italic | 2 | 22 × 93 | 44 | 13, 12, 42, 33 |
 | 18 pt mixed words | 2 | 22 × 93 | 44 | 13, 12, 42, 33 |
 | 24 pt bold | 2 | 29 × 123 | 58 | 16, 16, 54, 43 |
 | 32 pt bold italic | 2 | 38 × 163 | 77 | 21, 20, 72, 57 |
 
 Requested italic and regular produced identical pixels on pages 13–16 and 17–25. Confirm actual face selection in [#24](https://github.com/hu13/khmer-font/issues/24). Explicit 18 pt Khmer Sangam MN produced a 22 × 153 grid, baseline 64 and gaps of 25, 22, 62 and 50 in one capture. The ក្រ probe reported natural=false. This case fails the placement gate even with ample vertical room. Keep the host fallback pending [#17](https://github.com/hu13/khmer-font/issues/17).
+
+## Sample 14 word spacing
+
+The [previous capture](evidence/auto-18-before.png) passed the vertical clearance check but crowded the words around **វិចារណញ្ញាណ និងសតិសម្បជញ្ញៈ**. The isolated column budget for the second word was 220 px versus a measured 229.75 px advance. The first word used 505.75 of its 550 px. Returning to grid anchors at every space discarded that spare width. Ghostty also scaled Khmer MN to 44.46 px per em while the [HarfBuzz reference](evidence/harfbuzz-18.png) used 36 px.
+
+With the automatic row flags, the patch now requests unadjusted Khmer fallback size and carries the Core Text pen across single plain spaces within compatible Khmer text. It substitutes one cell of advance for each separator. The complete phrase must fit its run before drawing. Terminal row boundaries still win. The [new capture](evidence/auto-18.png) wraps គ្នា onto the continuation line while the reference fits that group on the first line. The grid remains fixed vertically.
+
+At 18 pt on the same 2× host the new grid is 22 × 76 px with a 36 px baseline from the bottom. Run make ghostty-rows with a fresh CAPTURES directory. The 18 pt regular system test checks the first line of sample 14 at 22 px cell width. Starting at the first Khmer ink column, the two blank intervals are [503, 532) and [754, 779) versus [503, 531) and [754, 779) for HarfBuzz. The check uses luminance above 115 and allows one pixel per edge. The old image fails. This measures word gaps only. Glyph identity, wrap parity, selection and horizontal ink clearance elsewhere remain separate checks.
+
+Two launches per configuration matched on all four pages with the corrected patch. Minimum vertical gaps were 10 px at 18 pt regular, 14 px at requested 24 pt bold and 18 px at requested 32 pt bold italic. Row heights were 76, 101 and 134 px respectively. The [phrase guard microbenchmark](../../benchmarks/results/phrase-guard.md) isolates the width check.

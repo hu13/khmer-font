@@ -101,3 +101,7 @@ The [live checks](../integrations/ghostty/poc.md#live-clearance-checks) supersed
 For [#23](https://github.com/hu13/khmer-font/issues/23), reran all four pages at 18 pt with 48, 76 and automatic 93 px steps. Each configuration matched across at least two launches per build and a fresh checkout of Ghostty 3b9972e41e76 built with the same patch on macOS arm64. All 12 full-frame comparisons matched. The [SHA-256 values](../benchmarks/results/ghostty-row-hashes.json) cover decoded row-major RGBA bytes for pages in corpus order. They are environment-specific.
 
 Of the earlier 16 candidate captures, 13 matched the rerun. The default-height outlier had three small dots at x=615–633, y=4–8. The two remaining outliers differed within the top 156 pixels. Their precise cause is unresolved. Keep full-frame comparisons and record the differing rectangles on failure. Do not mask the top rows or attribute every mismatch to the shaper. M2d remains open.
+
+## Sample 14 correction after 6d3fae3
+
+The earlier repeated 93 px grid passed vertical checks despite visibly wrong word spacing. Require [the horizontal regression](../integrations/ghostty/poc.md#sample-14-word-spacing) too. The 18 pt automatic mode now measures a 36 px em and 76 px row on the pinned Mac. The prior clean-build hashes document the old patch only. Repeat clean-build checks before M2d sign-off. Verify cursor and selection through the shifted space under [#19](https://github.com/hu13/khmer-font/issues/19) and track the earlier terminal wrap under [#17](https://github.com/hu13/khmer-font/issues/17).

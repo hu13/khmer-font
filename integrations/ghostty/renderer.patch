@@ -26,6 +26,42 @@ index 689e1dde9..6b3dcc43b 100644
      try translate_c.addImportToModule(b, "locale-c", step.root_module, .{
          .source = .{ .file = b.path("src/os/locale.c") },
          .target = target,
+diff --git a/src/font/CodepointResolver.zig b/src/font/CodepointResolver.zig
+index 685843b0b..8358db167 100644
+--- a/src/font/CodepointResolver.zig
++++ b/src/font/CodepointResolver.zig
+@@ -11,6 +11,13 @@
+ //! the same allocator.
+ const CodepointResolver = @This();
+
++// Khmer reference shaping uses the requested em, without Latin x-height normalization.
++fn fallbackAdjustment(cp: u32) Collection.SizeAdjustment {
++    const flags = @import("../global.zig").khmer;
++    if (cp >= 0x1780 and cp <= 0x17ff and flags.enabled and flags.auto_rows and flags.natural and !flags.mapping_only) return .none;
++    return font.default_fallback_adjustment;
++}
++
+ const std = @import("std");
+ const Allocator = std.mem.Allocator;
+ const uucode = @import("uucode");
+@@ -207,7 +214,7 @@ pub fn getIndex(
+                 return self.collection.addDeferred(alloc, deferred_face, .{
+                     .style = style,
+                     .fallback = true,
+-                    .size_adjustment = font.default_fallback_adjustment,
++                    .size_adjustment = fallbackAdjustment(cp),
+                 }) catch {
+                     deferred_face.deinit();
+                     break :discover;
+@@ -273,7 +280,7 @@ fn getIndexCodepointOverride(
+         const idx = try self.collection.addDeferred(alloc, face, .{
+             .style = .regular,
+             .fallback = false,
+-            .size_adjustment = font.default_fallback_adjustment,
++            .size_adjustment = fallbackAdjustment(cp),
+         });
+         try self.descriptor_cache.put(alloc, desc, idx);
+
 diff --git a/src/font/SharedGrid.zig b/src/font/SharedGrid.zig
 index 700a16fe7..0cba0a79f 100644
 --- a/src/font/SharedGrid.zig
@@ -84,18 +120,23 @@ index 700a16fe7..0cba0a79f 100644
 +    if (trace) std.log.info("khmer-poc: auto_rows=true height={d} baseline={d} above={d} below={d} em={d}", .{ m.cell_height, m.cell_baseline, above, below, em });
 +}
 diff --git a/src/font/shaper/coretext.zig b/src/font/shaper/coretext.zig
-index 17a819721..d6e3db61e 100644
+index 17a819721..3cda52c98 100644
 --- a/src/font/shaper/coretext.zig
 +++ b/src/font/shaper/coretext.zig
-@@ -425,6 +425,15 @@ pub const Shaper = struct {
+@@ -425,6 +425,20 @@ pub const Shaper = struct {
              assert(glyphs.len == positions.len);
              assert(glyphs.len == indices.len);
 
 +            // On a shape-cache miss, preserve the native pen within a
 +            // compatible Khmer run. Never borrow the following cell.
 +            const cell_px: f64 = @floatFromInt(run.grid.metrics.cell_width);
++            const layout = @import("khmer_layout.zig");
++            var phrase_pen: layout.PhrasePen = .{};
 +            const natural = run.khmer_natural and runs.getCount() == 1 and !status.right_to_left and
-+                @import("khmer_layout.zig").fitsRun(positions, advances, cell_px, run.cells);
++                (if (global.khmer.auto_rows)
++                    layout.fitsPhrase(positions, advances, indices, state.codepoints.items, cell_px, run.cells)
++                else
++                    layout.fitsRun(positions, advances, cell_px, run.cells));
 +            if (run.khmer_natural and global.khmer.trace and state.codepoints.items.len == 3 and
 +                state.codepoints.items[0].codepoint == 0x1780 and state.codepoints.items[1].codepoint == 0x17d2 and state.codepoints.items[2].codepoint == 0x179a)
 +                std.log.info("khmer-poc: natural={} cell_px={d} row_px={d}", .{ natural, cell_px, run.grid.metrics.cell_height });
@@ -103,18 +144,19 @@ index 17a819721..d6e3db61e 100644
              for (
                  glyphs,
                  advances,
-@@ -499,7 +508,8 @@ pub const Shaper = struct {
+@@ -499,7 +513,9 @@ pub const Shaper = struct {
                  // For debugging positions, turn this on:
                  //try self.debugPositions(alloc, run_offset, run_offset_y, cell_offset, cell_offset_y, position, index);
 
 -                const x_offset = position.x - cell_offset.x;
 +                const anchor = if (natural) @as(f64, @floatFromInt(cell_offset.cluster)) * cell_px else cell_offset.x;
-+                const x_offset = position.x - anchor;
++                const pen_x = if (natural and global.khmer.auto_rows) phrase_pen.step(position.x, advance.width, state.codepoints.items[index].codepoint == ' ', cell_px) else position.x;
++                const x_offset = pen_x - anchor;
 
                  self.cell_buf.appendAssumeCapacity(.{
                      .x = @intCast(cell_offset.cluster),
 diff --git a/src/font/shaper/run.zig b/src/font/shaper/run.zig
-index fb12036c4..1dddd1909 100644
+index fb12036c4..cfa5f0e4e 100644
 --- a/src/font/shaper/run.zig
 +++ b/src/font/shaper/run.zig
 @@ -6,6 +6,8 @@ const shape = @import("../shape.zig");
@@ -147,7 +189,26 @@ index fb12036c4..1dddd1909 100644
 
          // Let's get our style that we'll expect for the run.
          const style: terminal.Style = if (cells[self.i].hasStyling()) styles[self.i] else .{};
-@@ -267,6 +276,31 @@ pub const RunIterator = struct {
+@@ -225,6 +234,18 @@ pub const RunIterator = struct {
+             // there are additional zero-width codepoints (to form a single
+             // grapheme, i.e. combining characters), we need to find a font
+             // that supports all of them.
++            // Keep a single plain separator between Khmer words inside
++            // the run. Existing style, cursor and selection breaks still win.
++            const separator = pending.count > 0 and pure and !bypass and global.khmer.auto_rows and
++                global.khmer.natural and !global.khmer.mapping_only and
++                cell.codepoint() == ' ' and !cell.hasGrapheme() and j + 1 < max and
++                cells[j + 1].codepoint() >= 0x1780 and cells[j + 1].codepoint() <= 0x17ff and
++                cells[j + 1].style_id == cell.style_id and pending.count < KhmerRun.limit;
++            if (separator) {
++                _ = pending.append(' ', @intCast(cluster));
++                pending_end = @intCast(cluster + 1);
++                continue;
++            }
+             const font_info: struct {
+                 idx: font.Collection.Index,
+                 fallback: ?u32 = null,
+@@ -267,6 +288,31 @@ pub const RunIterator = struct {
              // If our fonts are not equal, then we're done with our run.
              if (font_info.idx != current_font) break;
 
@@ -179,7 +240,7 @@ index fb12036c4..1dddd1909 100644
              // If we're a fallback character, add that and continue; we
              // don't want to add the entire grapheme.
              if (font_info.fallback) |cp| {
-@@ -295,6 +329,10 @@ pub const RunIterator = struct {
+@@ -295,6 +341,10 @@ pub const RunIterator = struct {
              }
          }
 
@@ -190,7 +251,7 @@ index fb12036c4..1dddd1909 100644
          // Finalize our buffer
          self.hooks.finalize();
 
-@@ -304,11 +342,17 @@ pub const RunIterator = struct {
+@@ -304,11 +354,17 @@ pub const RunIterator = struct {
          // Add our font index
          autoHash(&hasher, current_font);
 
@@ -208,7 +269,7 @@ index fb12036c4..1dddd1909 100644
              .offset = @intCast(self.i),
              .cells = @intCast(j - self.i),
              .grid = self.opts.grid,
-@@ -316,6 +360,26 @@ pub const RunIterator = struct {
+@@ -316,6 +372,26 @@ pub const RunIterator = struct {
          };
      }
 

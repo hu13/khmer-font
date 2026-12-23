@@ -214,6 +214,12 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
             if any(item != metrics[0] for item in metrics):
                 raise RuntimeError("Grid metrics changed across launches")
             report = dict(points=points, style=style, family=family or "system", launches=repeats, rows=grid_rows, **metrics[0])
+            if points == 18 and style == "regular" and not family and report["width"] == 22:
+                from clearance import sample14_spaces
+                height = report["height"]
+                with Image.open(out / "run0-1.png") as frame:
+                    top = (frame.height - grid_rows * height) // 2 + height
+                report["sample14_word_gaps"] = sample14_spaces(out / "run0-1.png", top, top + height)
             (out / "metrics.json").write_text(json.dumps(report) + "\n")
             print(report)
             if not report["probe_natural"]:
