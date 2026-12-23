@@ -1,0 +1,110 @@
+// The host translates include/khmer.h as the "khmer-c" module.
+const std = @import("std");
+const c = @import("khmer-c");
+
+pub const Cluster = c.khmer_cluster_t;
+pub const Error = error{
+    ShortBuffer,
+    InvalidArgument,
+    InvalidUtf8,
+    InvalidOffsets,
+    Overflow,
+    Internal,
+};
+
+/// All storage belongs to the caller. On ShortBuffer, required is the
+/// number of records needed. No Go pointers cross the call boundary.
+pub fn layoutInto(text: []const u8, offsets: []const u32, dst: []Cluster, required: *usize) Error![]const Cluster {
+    const status = c.khmer_layout_v1(text.ptr, text.len, offsets.ptr, offsets.len, dst.ptr, dst.len, required);
+    return switch (status) {
+        c.KHMER_OK => if (required.* <= dst.len) dst[0..required.*] else error.Internal,
+        c.KHMER_SHORT_BUFFER => error.ShortBuffer,
+        c.KHMER_INVALID_ARGUMENT => error.InvalidArgument,
+        c.KHMER_INVALID_UTF8 => error.InvalidUtf8,
+        c.KHMER_INVALID_OFFSETS => error.InvalidOffsets,
+        c.KHMER_OVERFLOW => error.Overflow,
+        else => error.Internal,
+    };
+}
+
+test "Go spans preserve both host maps and UTF-8 byte offsets" {
+    const t = std.testing;
+    try t.expectEqual(16, @sizeOf(Cluster));
+    try t.expectEqual(12, @offsetOf(Cluster, "cell_end"));
+    var dst: [1]Cluster = undefined;
+    var n: usize = 99;
+    for ([_][6]u32{ .{ 0, 1, 1, 2, 3, 4 }, .{ 0, 1, 1, 1, 2, 3 } }) |offsets| {
+        const result = try layoutInto("Aក្រB", &offsets, &dst, &n);
+        try t.expectEqual(1, result.len);
+        try t.expectEqual(1, result[0].byte_start);
+        try t.expectEqual(10, result[0].byte_end);
+        try t.expectEqual(1, result[0].cell_start);
+        try t.expectEqual(offsets[4], result[0].cell_end);
+    }
+}
+
+test "Go errors preserve the buffer and reset a stale count" {
+    const t = std.testing;
+    var dst = [_]Cluster{.{ .byte_start = 90, .byte_end = 91, .cell_start = 92, .cell_end = 93 }};
+    const before = dst[0];
+    var n: usize = 99;
+    try t.expectError(error.ShortBuffer, layoutInto("កខ", &.{ 0, 1, 2 }, &dst, &n));
+    try t.expectEqual(2, n);
+    try t.expectError(error.InvalidOffsets, layoutInto("ក", &.{ 1, 0 }, &dst, &n));
+    try t.expectEqual(0, n);
+    try t.expectError(error.InvalidUtf8, layoutInto("\xff", &.{ 0, 1 }, &dst, &n));
+    try t.expectEqualDeep(before, dst[0]);
+}
+
+/// Scratch storage for a single compatible shaping run. Stored columns are
+/// relative to the run origin. Oversized runs must use the native path intact.
+pub const Run = struct {
+    pub const limit = 256;
+    points: [limit]u21 = undefined,
+    columns: [limit + 1]u32 = undefined,
+    count: usize = 0,
+
+    pub fn append(self: *Run, cp: u21, col: u32) bool {
+        if (self.count == limit) return false;
+        self.points[self.count] = cp;
+        self.columns[self.count] = col;
+        self.count += 1;
+        return true;
+    }
+
+    /// Map glyph origins only. The caller retains its unmodified source grid.
+    /// Return the number of mapped groups. On error leave original origins intact.
+    pub fn map(self: *Run, end: u32) !usize {
+        var bytes: [limit * 4]u8 = undefined;
+        var starts: [limit]u32 = undefined;
+        var spans: [limit]Cluster = undefined;
+        var len: usize = 0;
+        var n: usize = 0;
+        for (self.points[0..self.count], 0..) |cp, i| {
+            starts[i] = @intCast(len);
+            len += try std.unicode.utf8Encode(cp, bytes[len..]);
+        }
+        self.columns[self.count] = end;
+        const groups = try layoutInto(bytes[0..len], self.columns[0 .. self.count + 1], &spans, &n);
+        var i: usize = 0;
+        for (groups) |group| {
+            while (i < self.count and starts[i] < group.byte_start) : (i += 1) {}
+            while (i < self.count and starts[i] < group.byte_end) : (i += 1) {
+                if (group.cell_end > group.cell_start) self.columns[i] = group.cell_start;
+            }
+        }
+        return groups.len;
+    }
+};
+
+test "shaper anchors subscripts without moving the next glyph" {
+    var run: Run = .{};
+    for ([_]u21{ 'A', 'ក', '្', 'រ', 'B' }, [_]u32{ 0, 1, 1, 2, 3 }) |cp, x| {
+        try std.testing.expect(run.append(cp, x));
+    }
+    try std.testing.expectError(error.InvalidOffsets, run.map(0));
+    try std.testing.expectEqualSlices(u32, &.{ 0, 1, 1, 2, 3 }, run.columns[0..5]);
+    try std.testing.expectEqual(1, try run.map(4));
+    try std.testing.expectEqualSlices(u32, &.{ 0, 1, 1, 1, 3 }, run.columns[0..5]);
+    try std.testing.expectEqualSlices(u21, &.{ 'A', 'ក', '្', 'រ', 'B' }, run.points[0..5]);
+}
