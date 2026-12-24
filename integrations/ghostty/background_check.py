@@ -1,5 +1,4 @@
 """Check the pinned macOS redraw fixture without publishing timings."""
-import json
 from pathlib import Path
 import subprocess
 import sys
@@ -10,8 +9,7 @@ import visual
 
 def run(stock, shared, out):
     here = Path(__file__).resolve()
-    checks = here.parents[2] / "benchmarks/results/mapping-checks.json"
-    expected = json.loads(checks.read_text())["redraw"]
+    refs = here.parent / "evidence/m6-redraw-macos-2x-8pt-v1"
     for app in (stock, shared):
         measure.check_presentation(app, True)
     out.mkdir()
@@ -20,14 +18,13 @@ def run(stock, shared, out):
     folder.mkdir()
     for mode, app in (("stock", stock), ("disabled", shared), ("shared", shared)):
         logs, size = measure.launch(app, mode, "redraw", folder, background=True)
-        if "M2E_BACKGROUND_V1" not in logs or size != [120, 40]:
+        if "M2E_BACKGROUND_V2" not in logs or size != [120, 40]:
             raise ValueError(f"unexpected launch or dimensions in {mode}")
         for case in visual.WORKLOADS:
             path = folder / f"{mode}-{case}.png"
             visual.check_grid(path, case)
-            size, digest = visual.pixels(path)
-            if [list(size), digest] != expected[path.name]:
-                raise ValueError(f"pixels differ from prior foreground capture in {path}")
+            if visual.pixels(path) != visual.pixels(refs / path.name):
+                raise ValueError(f"pixels differ from approved redraw reference in {path}")
             print(f"{path.name} matched", flush=True)
 
 

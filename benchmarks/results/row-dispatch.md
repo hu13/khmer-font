@@ -8,7 +8,7 @@ comptime flag specializes the iterator and painter. This removes per-cell
 mapping, placement and ink-batch decisions from the plain path. It does
 not restore the stock Metal shader or remove the Go runtime.
 
-## Timing evidence pending visual approval
+## Provisional timing evidence
 
 Same [setup and method](mapping.md#setup), 2026-12-23. Fresh shared checkout
 at Ghostty 3b9972e41e7644502d808d324c3ba61697d490cd. The stock control is
@@ -37,8 +37,10 @@ Each repeated Khmer workload made one mapping call per trial and zero after
 warm-up. Placement matched natural shape misses, three for mixed and one each
 for dense and occupied. Plain rows and the disabled build made no run calls.
 All 120 images matched the [previous RGB digests](mapping-checks.json)
-and passed structural checks. They lack a separately approved reference set.
-The harness withheld report.json. Keep both data sets provisional.
+and passed structural checks. The harness withheld report.json at collection.
+On 2026-12-23 the project owner approved the [redraw references](../../integrations/ghostty/evidence/m6-redraw-macos-2x-8pt-v1/).
+All 120 reviewed images matched. Keep both timing data sets provisional
+until a fresh foreground run passes the reference checks.
 
 **Decision — optimize and retest.** The ASCII investigation remains open
 under [#12](https://github.com/hu13/khmer-font/issues/12). To isolate the

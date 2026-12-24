@@ -338,6 +338,7 @@ under its matching system Swift SDK.
 KHMER_RAW_SAMPLES=1 make bench-native
 python3 -B integrations/ghostty/corpus.py --auto --edits --repeats 2 \
     "$BASE_APP" "$PATCHED_APP" "$KTE_CORPUS" bin/live/edits
+KHMER_APPROVED_IMAGES="$PWD/integrations/ghostty/evidence/m6-redraw-macos-2x-8pt-v1" \
 KHMER_FULL_MATRIX=1 KHMER_TRIALS=10 python3 -B integrations/ghostty/measure.py \
     "$STOCK/$exe" "$PROBE/$exe" bin/live/matrix --redraw
 python3 -B integrations/ghostty/redraw_budget.py bin/live/matrix
@@ -428,8 +429,7 @@ make ghostty-background
 The fixture app disables activation, ignores mouse events and draws below
 the desktop while covered. The helper skips activation and the floating
 badge, checks the foreground PID and captures only the test process at the
-expected window level. It checks all 12 grids against the previous 2× Mac
-[foreground digests](../../benchmarks/results/mapping-checks.json). Different
+expected window level. It checks all 12 grids against the [approved 8 pt redraw PNGs](evidence/m6-redraw-macos-2x-8pt-v1). Different
 fonts or display scales can change the pixels. Investigate differences before
 changing references. The printed output directory contains the individual PNGs.
 
@@ -439,3 +439,11 @@ This revises the assumption that these redraw checks need foreground focus.
 The occlusion override changes scheduling. Background runs produce no release
 timing report and confer no visual approval. Keep focus-sensitive interactions
 and the M6 comparison in a dedicated foreground session.
+
+During the approval check, the foreground PID guard caught the original
+shared fixture becoming frontmost before its first capture. The config
+handler could restore regular activation. Rebuild both disposable apps
+from fresh trees using the steps above. Version 2 declares LSBackgroundOnly,
+keeps activation prohibited on config reload and fails if the test app
+becomes active. The rerun matched all 12 approved images with both guards
+enabled. The runner rejects version 1 before launch.

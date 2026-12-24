@@ -12,7 +12,8 @@ def prepare(host):
     app = src / "App/AppDelegate.swift"
     terminal = src / "Features/Terminal/TerminalController.swift"
     base = terminal.with_name("BaseTerminalController.swift")
-    files = {path: path.read_text() for path in (app, terminal, base)}
+    plist = src.parent / "Ghostty-Info.plist"
+    files = {path: path.read_text() for path in (app, terminal, base, plist)}
 
     def replace(path, old, new, count=1):
         if files[path].count(old) != count:
@@ -25,9 +26,22 @@ def prepare(host):
                 NSApp.activate(ignoringOtherApps: true)
                 NSApp.unhide(nil)
                 NSApp.arrangeInFront(nil)
-            }""", '''            fputs("M2E_BACKGROUND_V1\\n", stderr)''')
+            }""", '''            fputs("M2E_BACKGROUND_V2\\n", stderr)''')
     replace(app, "            // This never gets called until we click the dock icon. This forces it\n            // activate immediately.",
             "            NSApp.setActivationPolicy(.prohibited)")
+    # Prevent activation before launch and during configuration reloads.
+    replace(plist, '<plist version="1.0">\n<dict>',
+            '<plist version="1.0">\n<dict>\n\t<key>LSBackgroundOnly</key>\n\t<true/>')
+    replace(app, """        switch config.macosHidden {
+        case .never:
+            NSApp.setActivationPolicy(.regular)
+
+        case .always:
+            NSApp.setActivationPolicy(.accessory)
+        }""", "        NSApp.setActivationPolicy(.prohibited)")
+    replace(app, "    func applicationDidBecomeActive(_ notification: Notification) {",
+            """    func applicationDidBecomeActive(_ notification: Notification) {
+        if NSApp.isActive { fatalError("Background fixture became active") }""")
     replace(terminal, "            NSApp.activate(ignoringOtherApps: true)", "", 2)
     replace(base, """            view.window?.makeKeyAndOrderFront(nil)
             if !NSApp.isActive {

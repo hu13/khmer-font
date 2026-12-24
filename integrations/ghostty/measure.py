@@ -54,7 +54,9 @@ def fixture(case, dimensions):
 
 def check_presentation(app, background):
     with open(app, "rb") as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as binary:
-        if (binary.find(b"M2E_BACKGROUND_V1") >= 0) != background:
+        if binary.find(b"M2E_BACKGROUND_V1") >= 0:
+            raise ValueError("rebuild obsolete background fixture with background.py")
+        if (binary.find(b"M2E_BACKGROUND_V2") >= 0) != background:
             raise ValueError("Ghostty build does not match requested presentation mode")
 
 
