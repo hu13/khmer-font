@@ -120,3 +120,47 @@ and repeat without instrumentation before considering a renderer change.
 Keep [M6](https://github.com/hu13/khmer-font/issues/12) open. This background
 test does not cover foreground scheduling, GPU execution, edits, unchanged
 frames, dense Khmer or ASCII on the current profile.
+
+## Sampled row profile
+
+On 2026-12-24 we added the [row probe](../../../../integrations/ghostty/poc.md#sampling-row-work)
+to both update-profile builds at `1a426cf`, keeping the same M4 Pro,
+Ghostty pin, release settings, Balanced profile and mixed scroll fixture.
+The disposable probes record elapsed wall time on eight of 40 rows.
+Clock reads inside the row loop perturb the measured work. This run is
+for diagnosis only.
+
+[Raw samples](rows.pending.json) · [Phase report](rows.txt)
+
+For each burst we selected the warm frame at total p95. Each column below
+is the median of that component across the twelve selected frames, in µs
+for eight rows. Individual medians need not sum to the median total.
+The report also gives the means. A 1,360.9 µs lookup interval aggregate
+in the third 80-column stock burst raised its mean to 122.32 µs. We kept
+the sample. These wall-clock measurements include any scheduling delays.
+
+| Width | Mode | Iterator | Cache lookup | Glyph processing | Other row work |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 80 | Stock | 210.77 | 6.17 | 69.26 | 60.48 |
+| 80 | Disabled | 205.04 | 5.96 | 78.33 | 59.19 |
+| 80 | Enabled | 247.75 | 6.17 | 103.23 | 58.67 |
+| 160 | Stock | 406.23 | 12.47 | 173.85 | 124.75 |
+| 160 | Disabled | 480.43 | 12.29 | 169.80 | 125.07 |
+| 160 | Enabled | 535.31 | 11.48 | 190.75 | 113.64 |
+
+All 4,608 writes matched, with unchanged reference pixels at both endpoints.
+Each eight-row sample had 128 or 272 cache lookups and 600 or 1,248
+glyph processing sites at 80 or 160 columns respectively. Warm frames
+had no allocations, shape-cache misses or Khmer engine calls.
+
+Run iteration took the most time in all modes. A shape-cache hit still
+requires constructing the run and its hash. At 160 columns, the median
+paired change in the iterator's own burst p95 was +17.8% disabled vs stock
+and +7.8% enabled vs disabled. Glyph processing was −2.9% and +30.2%
+respectively. The latter exceeded 5% in ten of twelve pairs. These phase
+percentages use each phase's own rank, unlike the selected frames above.
+
+For [#12](https://github.com/hu13/khmer-font/issues/12), compare stock and
+disabled iterator work on identical runs first. Separately isolate enabled
+quad fitting from ordinary glyph emission. Preserve the pixel references
+and remeasure any candidate without the row timers before rollout.

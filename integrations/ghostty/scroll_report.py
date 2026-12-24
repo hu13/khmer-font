@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
-from statistics import median
+from statistics import mean, median
 import sys
 
 from PIL import Image
@@ -19,7 +19,30 @@ FRAME = re.compile(r"M6_DYNAMIC (\d+) (\d+) 40 (65|66) ([0-9 ]+)\nM2E_PHASE (\d+
 PHASES = ("setup", "lock", "terminal", "pre_rows", "rows", "post_rows")
 
 
-def extract(log, spans, *, split=False):
+ROW_PHASES = ("sample", "iterator", "lookup", "emission", "residual")
+ROW_OFFSET = 9 + len(PHASES)
+
+
+def row_times(frame):
+    count, elapsed, iterator, lookup, emission, hits, sites = frame[ROW_OFFSET:]
+    residual = elapsed - iterator - lookup - emission
+    if (count != 8 or hits * 5 != frame[4] or sites < hits or
+            min(iterator, lookup, emission) <= 0 or residual < 0 or
+            elapsed > frame[9 + PHASES.index("rows")]):
+        raise ValueError("invalid row sample")
+    return elapsed, iterator, lookup, emission, residual
+
+
+def extract(log, spans, *, split=False, sampled=False):
+    if sampled != ("M6_ROWS" in log) or (sampled and not split):
+        raise ValueError("inconsistent row probes")
+    samples = {}
+    if sampled:
+        for line in re.findall(r"M6_ROWS ([0-9 ]+)", log):
+            start, *fields = map(int, line.split())
+            if start in samples or len(fields) != 7:
+                raise ValueError("invalid row record")
+            samples[start] = fields
     if split != ("M6_SPLIT" in log):
         raise ValueError("inconsistent split probes")
     checkpoints = {}
@@ -42,8 +65,12 @@ def extract(log, spans, *, split=False):
             if times != sorted(times):
                 raise ValueError("checkpoint outside update")
             values.extend(b - a for a, b in zip(times, times[1:]))
+        if sampled:
+            if int(start) not in samples:
+                raise ValueError("missing row record")
+            values.extend(samples.pop(int(start)))
         frames.append(values)
-    if checkpoints:
+    if checkpoints or samples:
         raise ValueError("checkpoint without a matching frame")
     starts = [f[0] for f in frames]
     if not frames or starts != sorted(starts) or len(spans) != len(ORDER):
@@ -85,7 +112,7 @@ def check_pixels(path, reference, taller):
         raise ValueError(f"changed reference pixels in {path}")
 
 
-def collect(folder, width, previous, raised, text="ascii", split=False):
+def collect(folder, width, previous, raised, text="ascii", split=False, sampled=False):
     result = {}
     spans = {}
     for mode in MODES:
@@ -98,7 +125,7 @@ def collect(folder, width, previous, raised, text="ascii", split=False):
             check_pixels(folder / f"{mode}-{stage}.png", previous[mode][text]["pixels"],
                          raised and mode != "shared")
         spans[mode] = json.loads(path.with_suffix(".spans").read_text())
-        result[mode] = extract(log, spans[mode], split=split)
+        result[mode] = extract(log, spans[mode], split=split, sampled=sampled)
     check_order(spans)
     return result
 
@@ -113,7 +140,7 @@ def check_order(spans):
             end = times[-1]
 
 
-def stats(burst, *, mixed_width=None, first=False, split=False):
+def stats(burst, *, mixed_width=None, first=False, split=False, sampled=False):
     if len(burst) != COUNT:
         raise ValueError("incomplete burst")
     hits = {None: 40, "80": 640, "160": 1360}[mixed_width]
@@ -125,32 +152,43 @@ def stats(burst, *, mixed_width=None, first=False, split=False):
         allowed = (0, 40) if mixed_width and first and i == 0 else (0,)
         if min(frame[:2]) <= 0 or frame[2] not in allowed or frame[3:9] != [0, hits, 0, 0, 0, 0]:
             raise ValueError(f"unexpected scroll counters {frame}")
-        phases = frame[9:]
+        if sampled:
+            if not split or not mixed_width:
+                raise ValueError("row sampling requires split mixed frames")
+            row_times(frame)
+        phases = frame[9:ROW_OFFSET] if sampled else frame[9:]
         if split:
             if len(phases) != len(PHASES) or min(phases) < 0 or sum(phases) != frame[0]:
                 raise ValueError("invalid update breakdown")
         elif phases:
             raise ValueError("unexpected update breakdown")
-    rows = [(r[0], r[1], r[0] + r[1], *r[9:]) for r in burst[4:] if r is not None]
+    rows = [(r[0], r[1], r[0] + r[1], *r[9:ROW_OFFSET], *(row_times(r) if sampled else ()))
+            for r in burst[4:] if r is not None]
     if len(rows) < COUNT - 6:
         raise ValueError("too few matched updates")
     return [(median(col), sorted(col)[math.ceil(.95 * len(col)) - 1]) for col in zip(*rows)]
 
 
-def tail_components(burst):
+def tail_frame(burst):
     """Components of the same nearest-rank total p95 frame as stats()."""
     warm = sorted((r for r in burst[4:] if r is not None), key=lambda r: r[0] + r[1])
-    sample = warm[math.ceil(.95 * len(warm)) - 1]
-    return [*sample[9:], sample[1]]
+    return warm[math.ceil(.95 * len(warm)) - 1]
+
+
+def tail_components(burst):
+    sample = tail_frame(burst)
+    return [*sample[9:ROW_OFFSET], sample[1]]
 
 
 def report(data):
+    sampled = data.get("sampled", False)
     split = data.get("split", False)
     mixed = data.get("balanced_mixed", False)
     if mixed and data.get("match_height"):
         raise ValueError("conflicting grid profiles")
     for width in ("80", "160"):
-        trials = {m: [stats(b, mixed_width=width if mixed else None, first=i == 0, split=split)
+        trials = {m: [stats(b, mixed_width=width if mixed else None, first=i == 0,
+                            split=split, sampled=sampled)
                       for i, b in enumerate(data[width][m])] for m in MODES}
         if any(len(t) != len(ORDER) for t in trials.values()):
             raise ValueError("expected all paired bursts")
@@ -164,8 +202,18 @@ def report(data):
                 means = [sum(col) / len(parts) / 1e6 for col in zip(*parts)]
                 print(width, mode, "mean components at total p95 (ms)",
                       *(f"{key}={v:.4f}" for key, v in zip((*PHASES, "draw"), means)))
+            if sampled:
+                bursts = data[width][mode]
+                tails = [row_times(tail_frame(b)) for b in bursts]
+                sites = {r[-1] for b in bursts for r in b if r is not None}
+                print(width, mode, "emission sites", sorted(sites))
+                for label, reduce in (("mean", mean), ("median", median)):
+                    print(width, mode, label, "sampled rows at total p95 (us)",
+                          *(f"{key}={reduce(col)/1000:.2f}"
+                            for key, col in zip(ROW_PHASES, zip(*tails))))
         for mode, base in [("stock", "stock"), ("disabled", "stock"), ("shared", "stock"), ("shared", "disabled")]:
-            for phase, name in enumerate(("update", "draw", "total") + (PHASES if split else ())):
+            names = ("update", "draw", "total") + (PHASES if split else ())
+            for phase, name in enumerate(names + (ROW_PHASES if sampled else ())):
                 values = [t[phase] for t in trials[mode]]
                 med, tail = (median(col) / 1e6 for col in zip(*values))
                 if any(t[phase][1] == 0 for t in trials[base]):
@@ -179,14 +227,17 @@ def report(data):
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     if root.is_dir():
-        split = b"M6_SPLIT" in (root / "80/stock-scroll.log").read_bytes()
+        stock_log = (root / "80/stock-scroll.log").read_bytes()
+        split = b"M6_SPLIT" in stock_log
+        sampled = b"M6_ROWS" in stock_log
         mixed = (root / "balanced-mixed").exists()
         results = Path(__file__).resolve().parents[2] / "benchmarks/results"
         reference = results / "zig-native/balanced" if mixed else results
         previous = json.loads((reference / "dynamic.pending.json").read_text())
         raised = json.loads((root / "height.json").read_text())
-        data = {w: collect(root / w, w, previous[w], raised, "mixed" if mixed else "ascii", split)
+        data = {w: collect(root / w, w, previous[w], raised, "mixed" if mixed else "ascii", split, sampled)
                 for w in ("80", "160")}
+        data["sampled"] = sampled
         data["split"] = split
         data["match_height"] = raised
         data["balanced_mixed"] = mixed

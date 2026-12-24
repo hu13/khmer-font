@@ -547,6 +547,36 @@ phase percentiles can come from different frames. Keep these runs separate
 from the original timing comparison because probes can change code layout
 and scheduling. No per-cell timing or production hooks are added.
 
+### Sampling row work
+
+For a separate mixed-scroll profile, run the following once per disposable
+checkout after `update_probe.py` and before building.
+
+```sh
+python3 -B integrations/ghostty/row_probe.py "$ROOT/dyn-stock"
+python3 -B integrations/ghostty/row_probe.py "$ROOT/dyn-full"
+```
+
+Rebuild the two hosts. Use the [Balanced mixed scroll commands](#interleaved-ascii-scrolling)
+with a fresh output directory. The reducer joins `M6_ROWS` to the existing
+records by frame start and checks that sampled work fits inside row time.
+Sampling every fifth row from 0 through 35 covers four A and four B rows.
+The repeated fixture makes this exactly one fifth of the shape-cache hits.
+
+Each raw frame appends seven fields after the six update phases.
+They are row count, summed row duration, run iterator duration, shape-cache
+lookup duration, glyph processing duration, lookup count and glyph processing
+site count. Durations are nanoseconds. A site is one visit to the cell glyph
+block after cache access. It can emit zero or multiple glyphs. The emission
+interval includes positioning and inline fitting. Residual row time includes
+cell styling, deferred work and timer overhead. The iterator includes font
+selection, run hashing and shaper input preparation even on cache hits.
+
+The report gives measured times for eight rows, without extrapolating to 40.
+Its phase rows show median and p95 in ms. The mean and median breakdowns in µs use
+the same total p95 frames as the update profile. Frequent clock reads can
+distort short operations. Use this profile for attribution only.
+
 ## Go-free Zig experiment
 
 Use a fresh disposable Ghostty checkout at `3b9972e41e7644502d808d324c3ba61697d490cd` for each build. Run from the khmer-font root on macOS arm64 with Xcode and Ghostty’s Zig 0.17.1. Set `HOST` to the checkout, `GHOSTTY_ZIG` to the compiler and `CORPUS` to an editable UTF-8 playground file. The example packages the supplied file both beside the app and inside it. Use only text intended for the package.

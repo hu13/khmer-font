@@ -1,0 +1,148 @@
+80 stock first scroll allocations 40
+80 stock unmatched 0
+80 stock mean components at total p95 (ms) setup=0.0003 lock=0.0204 terminal=0.1525 pre_rows=0.0026 rows=1.6262 post_rows=0.0018 draw=0.2498
+80 stock emission sites [600]
+80 stock mean sampled rows at total p95 (us) sample=479.15 iterator=232.71 lookup=122.32 emission=69.04 residual=55.08
+80 stock median sampled rows at total p95 (us) sample=369.94 iterator=210.77 lookup=6.17 emission=69.26 residual=60.48
+80 disabled first scroll allocations 40
+80 disabled unmatched 0
+80 disabled mean components at total p95 (ms) setup=0.0003 lock=0.0180 terminal=0.1672 pre_rows=0.0029 rows=1.7298 post_rows=0.0019 draw=0.3114
+80 disabled emission sites [600]
+80 disabled mean sampled rows at total p95 (us) sample=396.62 iterator=250.37 lookup=5.67 emission=80.20 residual=60.39
+80 disabled median sampled rows at total p95 (us) sample=343.58 iterator=205.04 lookup=5.96 emission=78.33 residual=59.19
+80 shared first scroll allocations 40
+80 shared unmatched 0
+80 shared mean components at total p95 (ms) setup=0.0003 lock=0.0161 terminal=0.1888 pre_rows=0.0028 rows=1.9698 post_rows=0.0017 draw=0.3039
+80 shared emission sites [600]
+80 shared mean sampled rows at total p95 (us) sample=384.89 iterator=238.14 lookup=5.22 emission=90.15 residual=51.38
+80 shared median sampled rows at total p95 (us) sample=405.92 iterator=247.75 lookup=6.17 emission=103.23 residual=58.67
+80 stock stock update 0.919 / 1.877 +0.0% 0 above 5%
+80 stock stock draw 0.184 / 0.302 +0.0% 0 above 5%
+80 stock stock total 1.097 / 2.126 +0.0% 0 above 5%
+80 stock stock setup 0.000 / 0.000 +0.0% 0 above 5%
+80 stock stock lock 0.016 / 0.039 +0.0% 0 above 5%
+80 stock stock terminal 0.111 / 0.190 +0.0% 0 above 5%
+80 stock stock pre_rows 0.002 / 0.003 +0.0% 0 above 5%
+80 stock stock rows 0.761 / 1.699 +0.0% 0 above 5%
+80 stock stock post_rows 0.001 / 0.002 +0.0% 0 above 5%
+80 stock stock sample 0.183 / 0.382 +0.0% 0 above 5%
+80 stock stock iterator 0.101 / 0.217 +0.0% 0 above 5%
+80 stock stock lookup 0.003 / 0.006 +0.0% 0 above 5%
+80 stock stock emission 0.041 / 0.090 +0.0% 0 above 5%
+80 stock stock residual 0.029 / 0.064 +0.0% 0 above 5%
+80 disabled stock update 1.102 / 1.976 +15.0% 9 above 5%
+80 disabled stock draw 0.183 / 0.279 -8.4% 5 above 5%
+80 disabled stock total 1.289 / 2.251 +9.7% 8 above 5%
+80 disabled stock setup 0.000 / 0.000 +0.1% 5 above 5%
+80 disabled stock lock 0.017 / 0.037 -5.1% 3 above 5%
+80 disabled stock terminal 0.111 / 0.182 -11.4% 4 above 5%
+80 disabled stock pre_rows 0.002 / 0.003 -1.8% 3 above 5%
+80 disabled stock rows 0.950 / 1.695 +13.6% 8 above 5%
+80 disabled stock post_rows 0.001 / 0.002 -3.6% 4 above 5%
+80 disabled stock sample 0.221 / 0.386 +4.6% 6 above 5%
+80 disabled stock iterator 0.126 / 0.236 +14.0% 9 above 5%
+80 disabled stock lookup 0.004 / 0.006 +1.6% 2 above 5%
+80 disabled stock emission 0.043 / 0.085 -4.7% 3 above 5%
+80 disabled stock residual 0.032 / 0.065 -2.4% 4 above 5%
+80 shared stock update 1.061 / 2.189 +25.3% 10 above 5%
+80 shared stock draw 0.189 / 0.272 -5.8% 2 above 5%
+80 shared stock total 1.265 / 2.434 +22.2% 10 above 5%
+80 shared stock setup 0.000 / 0.000 +0.0% 5 above 5%
+80 shared stock lock 0.017 / 0.037 -9.8% 4 above 5%
+80 shared stock terminal 0.116 / 0.195 +6.3% 6 above 5%
+80 shared stock pre_rows 0.003 / 0.003 +5.3% 6 above 5%
+80 shared stock rows 0.927 / 2.001 +27.6% 10 above 5%
+80 shared stock post_rows 0.001 / 0.002 +5.5% 6 above 5%
+80 shared stock sample 0.214 / 0.445 +24.0% 10 above 5%
+80 shared stock iterator 0.128 / 0.259 +26.0% 11 above 5%
+80 shared stock lookup 0.003 / 0.007 +6.0% 7 above 5%
+80 shared stock emission 0.049 / 0.118 +24.0% 10 above 5%
+80 shared stock residual 0.029 / 0.066 -0.4% 3 above 5%
+80 shared disabled update 1.061 / 2.189 +15.7% 8 above 5%
+80 shared disabled draw 0.189 / 0.272 +0.2% 4 above 5%
+80 shared disabled total 1.265 / 2.434 +12.7% 8 above 5%
+80 shared disabled setup 0.000 / 0.000 +0.0% 2 above 5%
+80 shared disabled lock 0.017 / 0.037 +3.4% 5 above 5%
+80 shared disabled terminal 0.116 / 0.195 +15.9% 7 above 5%
+80 shared disabled pre_rows 0.003 / 0.003 +5.8% 7 above 5%
+80 shared disabled rows 0.927 / 2.001 +17.4% 9 above 5%
+80 shared disabled post_rows 0.001 / 0.002 +10.3% 8 above 5%
+80 shared disabled sample 0.214 / 0.445 +11.9% 9 above 5%
+80 shared disabled iterator 0.128 / 0.259 +5.7% 6 above 5%
+80 shared disabled lookup 0.003 / 0.007 +4.5% 4 above 5%
+80 shared disabled emission 0.049 / 0.118 +34.2% 10 above 5%
+80 shared disabled residual 0.029 / 0.066 +4.3% 5 above 5%
+160 stock first scroll allocations 40
+160 stock unmatched 0
+160 stock mean components at total p95 (ms) setup=0.0003 lock=0.0324 terminal=0.3508 pre_rows=0.0041 rows=3.5394 post_rows=0.0021 draw=0.2970
+160 stock emission sites [1248]
+160 stock mean sampled rows at total p95 (us) sample=700.41 iterator=403.08 lookup=11.48 emission=163.14 residual=122.71
+160 stock median sampled rows at total p95 (us) sample=721.14 iterator=406.23 lookup=12.47 emission=173.85 residual=124.75
+160 disabled first scroll allocations 40
+160 disabled unmatched 0
+160 disabled mean components at total p95 (ms) setup=0.0004 lock=0.0365 terminal=0.2917 pre_rows=0.0173 rows=3.5365 post_rows=0.0019 draw=0.3312
+160 disabled emission sites [1248]
+160 disabled mean sampled rows at total p95 (us) sample=877.07 iterator=484.86 lookup=12.52 emission=259.00 residual=120.68
+160 disabled median sampled rows at total p95 (us) sample=812.04 iterator=480.43 lookup=12.29 emission=169.80 residual=125.07
+160 shared first scroll allocations 40
+160 shared unmatched 0
+160 shared mean components at total p95 (ms) setup=0.0004 lock=0.0394 terminal=0.2867 pre_rows=0.0041 rows=4.1405 post_rows=0.0020 draw=0.2273
+160 shared emission sites [1248]
+160 shared mean sampled rows at total p95 (us) sample=842.26 iterator=538.82 lookup=10.78 emission=186.09 residual=106.57
+160 shared median sampled rows at total p95 (us) sample=846.44 iterator=535.31 lookup=11.48 emission=190.75 residual=113.64
+160 stock stock update 2.304 / 3.827 +0.0% 0 above 5%
+160 stock stock draw 0.194 / 0.322 +0.0% 0 above 5%
+160 stock stock total 2.596 / 4.134 +0.0% 0 above 5%
+160 stock stock setup 0.000 / 0.000 +0.0% 0 above 5%
+160 stock stock lock 0.027 / 0.045 +0.0% 0 above 5%
+160 stock stock terminal 0.235 / 0.401 +0.0% 0 above 5%
+160 stock stock pre_rows 0.003 / 0.004 +0.0% 0 above 5%
+160 stock stock rows 1.909 / 3.449 +0.0% 0 above 5%
+160 stock stock post_rows 0.002 / 0.002 +0.0% 0 above 5%
+160 stock stock sample 0.461 / 0.774 +0.0% 0 above 5%
+160 stock stock iterator 0.259 / 0.424 +0.0% 0 above 5%
+160 stock stock lookup 0.008 / 0.013 +0.0% 0 above 5%
+160 stock stock emission 0.109 / 0.184 +0.0% 0 above 5%
+160 stock stock residual 0.077 / 0.134 +0.0% 0 above 5%
+160 disabled stock update 2.315 / 3.942 +5.4% 6 above 5%
+160 disabled stock draw 0.185 / 0.348 +13.1% 7 above 5%
+160 disabled stock total 2.523 / 4.378 +2.8% 5 above 5%
+160 disabled stock setup 0.000 / 0.000 +9.8% 7 above 5%
+160 disabled stock lock 0.025 / 0.052 +3.3% 5 above 5%
+160 disabled stock terminal 0.217 / 0.355 +1.8% 6 above 5%
+160 disabled stock pre_rows 0.003 / 0.004 -4.4% 4 above 5%
+160 disabled stock rows 2.002 / 3.620 +4.8% 6 above 5%
+160 disabled stock post_rows 0.002 / 0.002 -7.2% 3 above 5%
+160 disabled stock sample 0.449 / 0.834 +9.0% 7 above 5%
+160 disabled stock iterator 0.258 / 0.512 +17.8% 8 above 5%
+160 disabled stock lookup 0.007 / 0.013 -2.5% 2 above 5%
+160 disabled stock emission 0.098 / 0.175 -2.9% 2 above 5%
+160 disabled stock residual 0.070 / 0.131 -2.6% 4 above 5%
+160 shared stock update 2.816 / 4.475 +17.4% 8 above 5%
+160 shared stock draw 0.210 / 0.344 +0.1% 5 above 5%
+160 shared stock total 3.031 / 4.689 +16.9% 8 above 5%
+160 shared stock setup 0.000 / 0.000 +10.1% 10 above 5%
+160 shared stock lock 0.028 / 0.052 +10.7% 8 above 5%
+160 shared stock terminal 0.241 / 0.363 -4.6% 4 above 5%
+160 shared stock pre_rows 0.003 / 0.005 +1.4% 4 above 5%
+160 shared stock rows 2.522 / 4.171 +17.5% 9 above 5%
+160 shared stock post_rows 0.002 / 0.002 +1.0% 5 above 5%
+160 shared stock sample 0.585 / 0.978 +24.4% 11 above 5%
+160 shared stock iterator 0.340 / 0.557 +30.6% 11 above 5%
+160 shared stock lookup 0.009 / 0.014 +5.8% 7 above 5%
+160 shared stock emission 0.141 / 0.231 +25.3% 11 above 5%
+160 shared stock residual 0.081 / 0.132 +2.2% 6 above 5%
+160 shared disabled update 2.816 / 4.475 +12.6% 10 above 5%
+160 shared disabled draw 0.210 / 0.344 -1.4% 6 above 5%
+160 shared disabled total 3.031 / 4.689 +8.2% 8 above 5%
+160 shared disabled setup 0.000 / 0.000 +4.0% 6 above 5%
+160 shared disabled lock 0.028 / 0.052 +1.9% 6 above 5%
+160 shared disabled terminal 0.241 / 0.363 -5.7% 5 above 5%
+160 shared disabled pre_rows 0.003 / 0.005 +8.9% 7 above 5%
+160 shared disabled rows 2.522 / 4.171 +13.8% 9 above 5%
+160 shared disabled post_rows 0.002 / 0.002 +7.0% 8 above 5%
+160 shared disabled sample 0.585 / 0.978 +11.9% 8 above 5%
+160 shared disabled iterator 0.340 / 0.557 +7.8% 7 above 5%
+160 shared disabled lookup 0.009 / 0.014 +2.7% 5 above 5%
+160 shared disabled emission 0.141 / 0.231 +30.2% 10 above 5%
+160 shared disabled residual 0.081 / 0.132 -3.8% 4 above 5%
