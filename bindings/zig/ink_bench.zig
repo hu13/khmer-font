@@ -10,6 +10,42 @@ fn now() i64 {
 
 pub fn main() void {
     const Quad = struct { grid_pos: [2]u16, bearings: [2]i16, glyph_size: [2]u32, fit_x: u8 = 255, bools: struct { khmer_scaled: bool = false } = .{}, atlas: enum { grayscale, color } = .grayscale };
+    const Cell = struct {
+        cp: u21,
+        marked: bool = false,
+        pub fn codepoint(self: @This()) u21 {
+            return self.cp;
+        }
+        pub fn hasGrapheme(self: @This()) bool {
+            return self.marked;
+        }
+    };
+    var cells = [_]Cell{.{ .cp = '៣' }} ** 10;
+    std.debug.print("classify 10 Khmer digits ns/run", .{});
+    for (0..5) |_| {
+        const start = now();
+        for (0..100000) |_| {
+            std.mem.doNotOptimizeAway(&cells);
+            std.mem.doNotOptimizeAway(ink.digitsOnly(&cells));
+        }
+        std.debug.print(" {d}", .{@divTrunc(now() - start, 100000)});
+    }
+    std.debug.print("\n", .{});
+    for ([_]u32{ 14, 23 }) |width| {
+        const digit: Quad = .{ .grid_pos = .{ 6, 0 }, .bearings = .{ 2, 16 }, .glyph_size = .{ width, 20 } };
+        std.debug.print("single Khmer digit width {d} ns/digit", .{width});
+        for (0..5) |_| {
+            const start = now();
+            for (0..100000) |_| {
+                var q = [_]Quad{digit};
+                std.mem.doNotOptimizeAway(&q);
+                std.mem.doNotOptimizeAway(ink.fitDigit(&q, '៣', 18));
+                std.mem.doNotOptimizeAway(&q);
+            }
+            std.debug.print(" {d}", .{@divTrunc(now() - start, 100000)});
+        }
+        std.debug.print("\n", .{});
+    }
     inline for (.{ 6, 62 }) |n| {
         var original: [n]Quad = undefined;
         for (&original, 0..) |*q, i| q.* = .{ .grid_pos = .{ @intCast(i), 0 }, .bearings = .{ 0, 12 }, .glyph_size = .{ 20, 14 } };

@@ -163,3 +163,77 @@ test "unsupported color, oversize and large counts retain bounded ink" {
         try std.testing.expectEqual(@as(u32, 22), g.glyph_size[0]);
     }
 }
+
+// Check a run once. Never fit a digit independently inside a word or cluster.
+pub fn digitsOnly(cells: anytype) bool {
+    for (cells) |cell| {
+        const cp = cell.codepoint();
+        if (cp < 0x17e0 or cp > 0x17e9 or cell.hasGrapheme()) return false;
+    }
+    return cells.len != 0;
+}
+
+// A plain Khmer digit has exactly one grid cell. Keep the full atlas
+// rectangle even when the glyph needs more compression than a text run.
+pub fn fitDigit(quads: anytype, cp: u21, cell: u32) bool {
+    if (cp < 0x17e0 or cp > 0x17e9 or quads.len != 1 or cell == 0) return false;
+    const q = &quads[0];
+    const width = q.glyph_size[0];
+    if (q.atlas != .grayscale or q.fit_x != 255 or width == 0 or width > 32767 or cell > 32767) return false;
+    if (width <= cell) {
+        q.bearings[0] = std.math.clamp(q.bearings[0], 0, @as(i16, @intCast(cell - width)));
+        return true;
+    }
+    const scale = cell * 255 / width;
+    if (scale == 0) return false;
+    q.bearings[0] = 0;
+    q.fit_x = @intCast(scale);
+    q.bools.khmer_scaled = true;
+    return true;
+}
+
+test "wide Khmer three keeps its right stroke inside one cell" {
+    var q = [_]TestQuad{quad(4, 2, 23)};
+    const old = q[0];
+    try std.testing.expect(fitDigit(&q, '៣', 18));
+    try std.testing.expectEqual(old.grid_pos, q[0].grid_pos);
+    try std.testing.expectEqual(old.glyph_size, q[0].glyph_size);
+    try std.testing.expectEqual(old.bearings[1], q[0].bearings[1]);
+    try std.testing.expectEqual(@as(i16, 0), q[0].bearings[0]);
+    try std.testing.expect(q[0].bools.khmer_scaled);
+    try std.testing.expectEqual(@as(u32, 18), (23 * @as(u32, q[0].fit_x) + 127) / 255);
+}
+
+test "digit fitting ignores text, multiple quads and unsupported glyphs" {
+    var q = [_]TestQuad{ quad(0, 0, 23), quad(1, 0, 13) };
+    const original = q;
+    try std.testing.expect(!fitDigit(q[0..1], 'ក', 18));
+    try std.testing.expect(!fitDigit(&q, '៣', 18));
+    try std.testing.expect(fitDigit(q[1..2], '៣', 18));
+    try std.testing.expectEqualDeep(original, q);
+    q[0].atlas = .color;
+    try std.testing.expect(!fitDigit(q[0..1], '៣', 18));
+}
+
+test "only plain numeric runs get per-cell fitting and a gap" {
+    const Cell = struct {
+        cp: u21,
+        marked: bool = false,
+        fn codepoint(self: @This()) u21 {
+            return self.cp;
+        }
+        fn hasGrapheme(self: @This()) bool {
+            return self.marked;
+        }
+    };
+    var cells = [_]Cell{ .{ .cp = '០' }, .{ .cp = '៩' } };
+    try std.testing.expect(digitsOnly(&cells));
+    cells[1].marked = true;
+    try std.testing.expect(!digitsOnly(&cells));
+    cells[1] = .{ .cp = 'ក' };
+    try std.testing.expect(!digitsOnly(&cells));
+    var q = [_]TestQuad{ quad(0, -2, 23), quad(1, 5, 15) };
+    for (0..q.len) |i| try std.testing.expect(fitDigit(q[i..][0..1], '៣', 17));
+    try std.testing.expectEqual(@as(u32, 17), (23 * @as(u32, q[0].fit_x) + 127) / 255);
+    try std.testing.expectEqual(@as(i16, 2), q[1].bearings[0]);
+}

@@ -165,3 +165,7 @@ only shared mixed changed, within x = 960–1022 and y = 1413–1429.
 Previously 39 of the 40 identical input rows matched row 1. Now all 40
 match. Preserve the original approval for version 1. The candidate needs
 review before promotion.
+
+### Plain Khmer numerals at 15 pt
+
+The [digit captures](../benchmarks/results/digits.md) revise the earlier assumption that keeping a fallback inside the occupied span was sufficient. At 2× in Khmer MN, cropping the bitmap removes the right stem of ៣ in `២ + ៣ = ៥`. Fitting only the entire number also lets adjacent digits touch. For a natural run consisting entirely of unmarked Khmer digits, keep each supported grayscale bitmap intact and fit it horizontally within its own cell. Leave one device pixel free on the right in multi-digit runs. Keep existing cluster handling for other text. This exception allows stronger horizontal compression than the normal word limit. Verify the three stems, separation and adjacent bar pixels with [digits.py](../integrations/ghostty/digits.py). Other scales, faces and interaction coverage remain under [#25](https://github.com/hu13/khmer-font/issues/25).
