@@ -4,6 +4,8 @@
 
 Each phase should produce a reviewable change on the fork. The [presentation](../presentation.md) summarizes the rendering experiments. The full M6 host benchmarks remain open.
 
+Follow the [Ghostty contribution plan](ghostty-contribution-plan.md) alongside M1–M3 and M6. [Fork issue #28](https://github.com/hu13/khmer-font/issues/28) tracks the first native Zig regression test and minimal upstream candidate. The shared Go engine stays independent and Warp remains paused.
+
 ## Milestones and verification
 
 Each phase ends with a verifiable result. Check a milestone only when the phase exit criteria pass on the recorded revision. A checked box links to evidence for that revision, and a later regression reopens the affected milestone until the fix passes.
@@ -199,6 +201,8 @@ Require [visual acceptance](../integrations/ghostty/poc.md#visual-acceptance-of-
 **Visual approval, 2026-12-23.** The project owner approved the [8 pt redraw comparison](../integrations/ghostty/evidence/m6-redraw-macos-2x-8pt-v1/) at `5d042ed`. This resolves the missing redraw references above. All ten trials matched for every mode and workload. Use those 12 PNGs for the 120 × 40 redraw suite on the pinned 2× Mac. The 18 pt selection suite and fresh foreground performance run remain separate gates.
 
 **Reopened mixed redraw review.** The [dynamic measurements](../benchmarks/results/dynamic.md) at `2aa98be` exposed [hidden cursor movement](ghostty-glyph-placement.md#hidden-cursor-regression) changing Khmer ink after an ASCII edit. With the fix, all 54 background comparisons at 80 and 160 columns passed. ASCII allocations through the instrumented Zig allocator matched stock and disabled, with no extra warm calls. Background ASCII scroll p95 still warrants investigation under [#12](https://github.com/hu13/khmer-font/issues/12). Of the 12 approved redraws, only shared mixed changed. Preserve version 1 until [the candidate](../integrations/ghostty/evidence/hidden-cursor/review.html) is reviewed under [#19](https://github.com/hu13/khmer-font/issues/19). All release gates remain in force.
+
+**Reopened dense redraw review.** The [row 007 correction](../benchmarks/results/dense-spacing.md) at `2cc1441` also changed shared dense. Ten of the twelve original captures still match. Review [the dense candidate](../integrations/ghostty/evidence/dense-spacing/dense-8pt.png) alongside shared mixed before using these runs for acceptance. The original references remain unchanged.
 
 **Interleaved scrolling at 70d88fc.** The [balanced background trials](../benchmarks/results/scroll.md) revise the estimated size of the ASCII slowdown. Shared total p95 exceeded stock by 12.2% at 80 columns and 4.0% at 160 at default heights. At equal heights the increases were 14.0% and 12.0%. Matching the drawing area left the update cost elevated. Keep the 5% investigation threshold and the opt-in default under [#12](https://github.com/hu13/khmer-font/issues/12). Measure the CPU work inside updateFrame before attributing the difference to the Go runtime or drawing.
 
