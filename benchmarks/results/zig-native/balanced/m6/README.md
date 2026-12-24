@@ -144,6 +144,12 @@ shape misses or repeated Khmer calls.
 | Dense | +5.39% | +0.086 ms |
 | Occupied | +15.39% | +0.432 ms |
 
+**The absolute overhead was minimal in this background test.** For a
+120 × 40 ASCII redraw, the 14.07% increase over stock amounted to
+**0.195 ms (195 µs)** at p95, about 2.3% of a 120 Hz frame budget
+(8.33 ms). Both figures are medians of within-round comparisons across
+ten rounds. The test did not measure keystroke-to-screen latency.
+
 All four background deltas versus disabled were below 2 ms. ASCII also
 exceeded the 5% investigation threshold against disabled (+11.62%).
 The clocks cover instrumented render work. They cannot establish
