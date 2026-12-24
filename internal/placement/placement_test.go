@@ -206,3 +206,16 @@ func BenchmarkPlacement(b *testing.B) {
 		}
 	})
 }
+
+func TestContainedAdvanceLimit(t *testing.T) {
+	points := []Scalar{{'ស', 0}, {'ល', 5}, {'ិ', 5}}
+	glyphs := []Glyph{{0, 108, 0}, {108, 37, 1}, {120, 0, 2}}
+	dst := []float64{-1, -1, -1}
+	if !PlaceInto(points, glyphs, 22, 6, Contained, dst) || !slices.Equal(dst, []float64{0, 108, 120}) {
+		t.Fatalf("expected intact origins below the advance limit, got %v", dst)
+	}
+	glyphs[1].Advance++
+	if PlaceInto(points, glyphs, 22, 6, Contained, dst) || !slices.Equal(dst, []float64{0, 108, 120}) {
+		t.Fatalf("expected whole-run rejection without writes, got %v", dst)
+	}
+}

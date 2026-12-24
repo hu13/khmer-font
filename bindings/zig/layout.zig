@@ -393,9 +393,11 @@ pub fn sharedRows(height: u32, baseline: u32, ascent: f64, descent: f64, em: f64
 // more than the allowed blank. Go still validates every glyph in the run.
 pub fn rasterPadding(positions: anytype, advances: anytype, cell: f64, columns: u16, side: Padding) Padding {
     if ((side != .before and side != .after) or positions.len == 0 or positions.len != advances.len) return side;
-    const last = positions.len - 1;
-    const room = cell * @as(f64, @floatFromInt(columns));
-    return if (positions[last].x + advances[last].width > room + @floor(cell * 0.75)) .contained else side;
+    const limit = cell * @as(f64, @floatFromInt(columns)) + @floor(cell * 0.75);
+    for (positions, advances) |pos, advance| {
+        if (pos.x + advance.width > limit) return .contained;
+    }
+    return side;
 }
 
 test "raster-aware padding keeps the shift limit and respects blocked runs" {
@@ -403,6 +405,14 @@ test "raster-aware padding keeps the shift limit and respects blocked runs" {
     var adv = [_]struct { width: f64 }{.{ .width = 208 }};
     try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .before) == .before);
     adv[0].width = 209;
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .before) == .contained);
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .after) == .contained);
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .none) == .none);
+}
+
+test "a trailing zero-advance mark cannot hide a wider base" {
+    const pos = [_]struct { x: f64 }{ .{ .x = 0 }, .{ .x = 200 }, .{ .x = 395 } };
+    const adv = [_]struct { width: f64 }{ .{ .width = 200 }, .{ .width = 210 }, .{ .width = 0 } };
     try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .before) == .contained);
     try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .after) == .contained);
     try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .none) == .none);

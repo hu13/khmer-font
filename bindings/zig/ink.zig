@@ -50,7 +50,9 @@ pub fn contain(quads: anytype, start: u16, columns: u16, cell: u32) Result {
         return .translated;
     }
     const scale = @divTrunc((room - 1) * 255, right - left);
-    if (scale < 230) return fallback(quads, start, columns, cell);
+    // The 230/255 admission limit applies to advances. Ink can extend
+    // farther. Keep the group together at any representable positive scale.
+    if (scale == 0) return fallback(quads, start, columns, cell);
     for (quads) |*q| {
         const anchor: i32 = @intCast((q.grid_pos[0] - start) * cell);
         const x = anchor + q.bearings[0] - left;
@@ -124,12 +126,19 @@ fn quad(col: u16, bearing: i16, width: u32) TestQuad {
     return .{ .grid_pos = .{ col, 1 }, .bearings = .{ bearing, 12 }, .glyph_size = .{ width, 14 } };
 }
 
-test "admitted advances with larger ink cannot overrun 132px" {
-    var q = [_]TestQuad{ quad(0, 0, 22), quad(5, -2, 38) };
-    try std.testing.expect(contain(&q, 0, 6, 22) == .fallback);
-    try std.testing.expectEqual(@as(i16, -16), q[1].bearings[0]);
-    try std.testing.expectEqual(@as(u32, 38), q[1].glyph_size[0]);
-    try std.testing.expect(!q[1].bools.khmer_scaled);
+test "admitted advances with overhanging ink preserve a separated tail" {
+    // The final glyph advances to 145 but paints through 148. Clamping
+    // just that quad to x=92 would overlap the previous glyph at x=87..106.
+    var q = [_]TestQuad{ quad(0, 0, 22), quad(4, -1, 19), quad(5, -2, 40) };
+    try std.testing.expect(contain(&q, 0, 6, 22) == .scaled);
+    var end: i32 = 0;
+    for (q) |g| {
+        const x = @as(i32, g.grid_pos[0]) * 22 + g.bearings[0];
+        try std.testing.expect(g.bools.khmer_scaled and g.fit_x == 225);
+        try std.testing.expect(x >= end);
+        end = x + @as(i32, @intCast((g.glyph_size[0] * g.fit_x + 127) / 255));
+        try std.testing.expect(end <= 132);
+    }
 }
 
 test "negative left bearing with spare room translates the whole group" {

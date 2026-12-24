@@ -26,6 +26,19 @@ pub fn run(comptime shared: bool) void {
         points[i].codepoint = 'ក';
         indices[i] = i;
     }
+    if (shared) {
+        std.debug.print("raster padding 62 glyphs ns/run", .{});
+        for (0..5) |_| {
+            const start = now();
+            for (0..100000) |_| {
+                std.mem.doNotOptimizeAway(&positions);
+                std.mem.doNotOptimizeAway(&advances);
+                std.mem.doNotOptimizeAway(layout.rasterPadding(&positions, &advances, 22, 44, .before));
+            }
+            std.debug.print(" {d}", .{@divTrunc(now() - start, 100000)});
+        }
+        std.debug.print("\n", .{});
+    }
     const Case = struct {
         label: []const u8,
         columns: u16 = 45,
