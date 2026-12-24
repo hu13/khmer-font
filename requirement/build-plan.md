@@ -119,6 +119,8 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 
 **Candidate status at 3707caa.** The [initial native comparison](../benchmarks/results/m2e.md) exposed a changed bar beside sample 6 in both implementations. The [occupied-edge correction](../benchmarks/results/occupied.md) passed all 12 size and bar-style cases, including the four interior gaps. It preserves the previous four corpus pages and stock-disabled parity. The last letter, bar, both cells and reverse drag all copied correctly after resizing. Keep these cases in the M2d acceptance run. M2e.3 remains open for visual stability during intersecting drags, styled backgrounds and fallback-face boundaries under [#19](https://github.com/hu13/khmer-font/issues/19) and [#25](https://github.com/hu13/khmer-font/issues/25). Keep M2e.4 opt-in pending M2d and matched performance review.
 
+**Review follow-up at c08d117.** [Two-sided checks and five redraw trials](../benchmarks/results/guard.md) supersede the earlier one-sided and single-run evidence. Keep the shared path opt-in. Resolve standalone vowels and fallback fidelity under [#25](https://github.com/hu13/khmer-font/issues/25), verify legacy captures under [#23](https://github.com/hu13/khmer-font/issues/23) and isolate the repeated Khmer redraw overhead under [#12](https://github.com/hu13/khmer-font/issues/12). M2e.3 still needs real interaction coverage.
+
 **Exit when** both M2d and M2e pass. Only then harden the shared placement ABI in M3 and start the Warp adapter. A Rust core decision in M6 must retain the same host contract and fixtures.
 
 ## 3. Harden the Go core and Ghostty integration

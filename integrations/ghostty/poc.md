@@ -284,3 +284,29 @@ zig run -O ReleaseFast -lc bindings/zig/ink_bench.zig
 ```
 
 Use fresh instrumented trees for the selection test. The revised fixture uses the first two rows for mixed text and the complete word, then draws the unpadded word followed by a bar on row three. After resizing it selects the last letter, the bar, both cells and the bar in reverse. The probe compares UTF-8 readback with the private selection pasteboard. Run the diagnostic on test content only.
+
+### Two-sided neighbours and repeated redraws
+
+Use the same app paths and corpus as above. At c08d117 the ink and neighbour fixtures explicitly remove window padding so every edge pixel enters the comparison. Use fresh capture directories.
+
+```sh
+for size in 18 24 32; do
+    make ghostty-neighbours POINTS="$size" REPEATS=2 CAPTURES="bin/live/fence-$size"
+    make ghostty-ink POINTS="$size" REPEATS=2 CAPTURES="bin/live/zero-$size"
+done
+python3 -B integrations/ghostty/corpus.py --auto --stock-neighbours --repeats 2 "$BASE_APP" "$PATCHED_APP" "$KTE_CORPUS" bin/live/fence-stock
+python3 -B integrations/ghostty/corpus.py --borderless "$BASE_APP" "$PATCHED_APP" "$KTE_CORPUS" bin/live/legacy
+```
+
+Repeat the borderless command with the renderer.patch-only app and a new output path for legacy comparisons. Stock neighbour differences are diagnostic. The candidate requires unchanged bar cells on both sides of all independent samples and separately reports the two raw leading marks.
+
+For [five rotating trials](../../benchmarks/results/guard.md), start with fresh disposable STOCK and PROBE trees as above. Run the extra probe after instrument.py and before building each app.
+
+```sh
+for tree in "$STOCK" "$PROBE"; do
+    python3 integrations/ghostty/instrument.py "$tree"
+    python3 integrations/ghostty/redraw_probe.py "$tree"
+    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+done
+python3 -B integrations/ghostty/measure.py "$STOCK/$exe" "$PROBE/$exe" bin/live/review-redraw --redraw
+```
