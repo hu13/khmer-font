@@ -509,6 +509,7 @@ timing statistics offline. See [results and limitations](../../benchmarks/result
 Use a fresh disposable Ghostty checkout at `3b9972e41e7644502d808d324c3ba61697d490cd` for each build. Run from the khmer-font root on macOS arm64 with Xcode and Ghostty’s Zig 0.17.1. Set `HOST` to the checkout, `GHOSTTY_ZIG` to the compiler and `CORPUS` to an editable UTF-8 playground file. The example packages the supplied file both beside the app and inside it. Use only text intended for the package.
 
 ```sh
+CORPUS=integrations/ghostty/playground/mixed-khmer.txt
 KHMER_ENGINE=zig make ghostty-prepare HOST="$HOST"
 python3 -B integrations/ghostty/playground.py prepare "$HOST"
 make ghostty-build HOST="$HOST" GHOSTTY_ZIG="$GHOSTTY_ZIG"

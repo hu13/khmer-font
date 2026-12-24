@@ -84,6 +84,7 @@ test "shared placement fixtures match the live Zig rules" {
 
 test "cached origins match direct Go across capacity, grid and text changes" {
     var cache: layout.MappingCache = .{};
+    var pure_cache: zig.MappingCache = .{};
     for ([_]usize{ 3, 255, 256, 3 }) |len| {
         var input: layout.Run = .{};
         for (0..len) |i| {
@@ -100,7 +101,13 @@ test "cached origins match direct Go across capacity, grid and text changes" {
             for (actual.columns[0..len]) |*col| col.* += offset;
             const end = actual.columns[len - 1] + 1;
             var expected = actual;
-            try t.expectEqual(try expected.map(end), try cache.map(&actual, end));
+            var pure: zig.Run = .{};
+            for (actual.points[0..len], actual.columns[0..len]) |cp, col| try t.expect(pure.append(cp, col));
+            if (len == zig.Run.limit) try t.expect(!pure.append('ខ', 999));
+            const groups = try expected.map(end);
+            try t.expectEqual(groups, try cache.map(&actual, end));
+            try t.expectEqual(groups, try pure_cache.map(&pure, end));
+            try t.expectEqualSlices(u32, expected.columns[0 .. len + 1], pure.columns[0 .. len + 1]);
             try t.expectEqualSlices(u32, expected.columns[0 .. len + 1], actual.columns[0 .. len + 1]);
             try t.expectEqualSlices(u21, input.points[0..len], actual.points[0..len]);
         }
@@ -130,6 +137,8 @@ test "native segmentation matches Go for boundary scalars and repeated columns" 
 test "decoded corpus matches Go with narrow, repeated and wide host offsets" {
     const inputs = try std.json.parseFromSlice([]const []const u8, t.allocator, @embedFile("corpus.json"), .{});
     defer inputs.deinit();
+    if (inputs.value.len == 0) return error.SkipZigTest;
+    try t.expectEqual(@as(usize, 34), inputs.value.len);
     for (inputs.value) |text| {
         var points: [zig.Run.limit]u21 = undefined;
         var offsets: [zig.Run.limit + 1]u32 = undefined;

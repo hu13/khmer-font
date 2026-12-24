@@ -67,7 +67,7 @@ pub fn Cache(comptime Input: type) type {
         source: [Input.limit + 1]u32 = undefined,
         mapped: [Input.limit]u32 = undefined,
 
-        pub fn matches(self: *const @This(), run: *const Input, first: u32) bool {
+        fn matches(self: *const @This(), run: *const Input, first: u32) bool {
             const n = run.count;
             if (n != self.count or !std.mem.eql(u21, self.points[0..n], run.points[0..n])) return false;
             for (run.columns[0 .. n + 1], self.source[0 .. n + 1]) |col, relative| {

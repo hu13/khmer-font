@@ -21,6 +21,8 @@ texts = [row["text"] for row in json.loads(raw)]
 pathlib.Path(sys.argv[2]).write_text(json.dumps(texts))
 print(f"Go/Zig differential test using {len(texts)} KTE inputs")
 PYTHON
+else
+    echo "KTE corpus differential skipped (0 inputs). Set KTE_CORPUS to run all 34."
 fi
 zig test -lc "$out/libkhmer.a" --dep khmer-c -Mroot="$out/placement.zig" -Mkhmer-c="$out/khmer_c.zig"
 zig test bindings/zig/ink.zig

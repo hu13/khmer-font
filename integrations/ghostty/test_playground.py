@@ -1,0 +1,27 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import playground
+
+
+class PlaygroundTest(unittest.TestCase):
+    def test_reject_instrumented_or_stripped_go_binaries_before_signing(self):
+        with TemporaryDirectory() as folder:
+            exe = Path(folder) / "ghostty"
+            for marker in (b"M2E_FRAME", b"M2E_GRID", b"M2E_SELECTION", b"M6_DYNAMIC",
+                           b"runtime.goexit", b"\xff Go buildinf:"):
+                with self.subTest(marker=marker):
+                    exe.write_bytes(b"prefix" + marker + b"suffix")
+                    with self.assertRaisesRegex(ValueError, "marker"):
+                        playground.check_binary(exe)
+
+    def test_reject_linked_archive_or_library(self):
+        with TemporaryDirectory() as folder:
+            exe = Path(folder) / "ghostty"
+            exe.write_bytes(b"stub")
+            for nm, libs in ((b"_crosscall2", b""), (b"", b"libkhmer.dylib")):
+                with patch("subprocess.check_output", side_effect=[nm, libs]):
+                    with self.assertRaisesRegex(ValueError, "Go library"):
+                        playground.check_binary(exe)

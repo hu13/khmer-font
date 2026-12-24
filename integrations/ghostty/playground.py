@@ -1,4 +1,5 @@
 """Prepare or package a separate local macOS Zig playground. Never launch it."""
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,7 +11,7 @@ BUNDLE = "local.hu13.ghosttykhmerzig"
 NAME = "Ghostty Khmer Zig.app"
 
 
-def prepare(host):
+def check_source(host):
     if subprocess.check_output(["git", "-C", host, "rev-parse", "HEAD"], text=True).strip() != REV:
         raise ValueError("unexpected Ghostty revision")
     if (host / "khmer-poc").exists() or (host / "src/m2e.zig").exists():
@@ -18,6 +19,10 @@ def prepare(host):
     layout = host / "src/font/shaper/khmer_layout.zig"
     if layout.read_bytes() != (HERE.parents[1] / "bindings/zig/khmer_native.zig").read_bytes():
         raise ValueError("prepare with KHMER_ENGINE=zig first")
+
+
+def prepare(host):
+    check_source(host)
     project = host / "macos/Ghostty.xcodeproj/project.pbxproj"
     text = project.read_text()
     for old, new, count in (
@@ -32,22 +37,35 @@ def prepare(host):
     replace(host / "macos/Sources/Ghostty/Ghostty.Config.swift",
             "            } else {\n                ghostty_config_load_default_files(cfg)",
             '            } else if let play = Bundle.main.path(forResource: "khmer-play", ofType: "conf") {\n'
-            '                ghostty_config_load_file(cfg, play)')
+            '                ghostty_config_load_file(cfg, play)\n'
+            '            } else {\n'
+            '                NSLog("Ghostty Khmer Zig is missing khmer-play.conf. Using built-in defaults.")')
     for flag in ("POC", "AUTO_ROWS", "NATURAL", "MAPPING_ONLY", "POC_TRACE", "POC_FAIL"):
         replace(host / "src/global.zig", f'khmerFlag("KHMER_{flag}")',
                 "true" if flag in ("POC", "AUTO_ROWS", "NATURAL") else "false")
 
 
+def check_binary(exe):
+    data = exe.read_bytes()
+    for marker in (b"M2E_FRAME", b"M2E_GRID", b"M2E_SELECTION", b"M6_DYNAMIC",
+                   b"runtime.goexit", b"\xff Go buildinf:"):
+        if marker in data:
+            raise ValueError(f"unexpected executable marker {marker!r}")
+    symbols = subprocess.check_output(["nm", "-g", exe])
+    linked = subprocess.check_output(["otool", "-L", exe])
+    if any(s in symbols for s in (b"_khmer_", b"_crosscall2", b"_cgo_")) or b"libkhmer" in linked:
+        raise ValueError("unexpected Go library")
+
+
 def package(host, corpus, out):
+    check_source(host)
     src = host / "macos/build/ReleaseLocal/Ghostty.app"
     ident = subprocess.check_output(["plutil", "-extract", "CFBundleIdentifier", "raw",
                                      src / "Contents/Info.plist"], text=True).strip()
     if ident != BUNDLE:
         raise ValueError("wrong bundle identifier")
     exe = src / "Contents/MacOS/ghostty"
-    symbols = subprocess.check_output(["nm", "-g", exe])
-    if any(s in symbols for s in (b"_khmer_", b"_crosscall2", b"_cgo_")) or b"M6_DYNAMIC" in exe.read_bytes():
-        raise ValueError("unexpected Go library or diagnostic build")
+    check_binary(exe)
     if out.with_suffix(".zip").exists() or out.suffix:
         raise ValueError("choose a fresh directory name without a suffix")
     out.mkdir()
@@ -57,10 +75,15 @@ def package(host, corpus, out):
     shutil.copyfile(HERE / "playground/khmer-play.conf", resources / "khmer-play.conf")
     for folder in (out, resources / "ghostty"):
         shutil.copyfile(corpus, folder / "mixed-khmer.txt")
-    shutil.copyfile(HERE / "playground/README.txt", out / "Read me.txt")
+    rev = subprocess.check_output(["git", "-C", HERE, "rev-parse", "HEAD"], text=True).strip()
+    digest = hashlib.sha256((out / "mixed-khmer.txt").read_bytes()).hexdigest()
+    readme = (HERE / "playground/README.txt").read_text()
+    (out / "Read me.txt").write_text(readme + f"khmer-font packaging checkout {rev}\nCorpus SHA-256 {digest}\n")
     shutil.copyfile(HERE / "LICENSE.ghostty", out / "LICENSE.ghostty")
     subprocess.run(["codesign", "--force", "--sign", "-", "--preserve-metadata=entitlements,flags", app], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    if (resources / "khmer-play.conf").read_bytes() != (HERE / "playground/khmer-play.conf").read_bytes():
+        raise ValueError("missing or incorrect playground config")
     subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", out, out.with_suffix(".zip")], check=True)
 
 

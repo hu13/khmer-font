@@ -108,28 +108,6 @@ pub const phraseOrigin = native.phraseOrigin;
 pub const max_glyphs = native.max_glyphs;
 pub const rasterPadding = native.rasterPadding;
 
-test "mapping reuses translated runs and invalidates text, offsets and end" {
-    const t = std.testing;
-    var cache: MappingCache = .{};
-    var run: Run = .{};
-    for ([_]u21{ 'ក', '្', 'រ' }, [_]u32{ 0, 0, 1 }) |cp, col| try t.expect(run.append(cp, col));
-    try t.expectEqual(1, try cache.map(&run, 2));
-    run.columns[0..4].* = .{ 10, 10, 11, 12 };
-    try t.expect(cache.matches(&run, 10));
-    try t.expectEqual(1, try cache.map(&run, 12));
-    try t.expectEqualSlices(u32, &.{ 10, 10, 10, 12 }, run.columns[0..4]);
-    try t.expect(!cache.matches(&run, 10));
-    run.columns[2] = 11;
-    run.columns[3] = 10;
-    try t.expect(!cache.matches(&run, 10));
-    try t.expectError(error.InvalidOffsets, cache.map(&run, 10));
-    run.columns[3] = 12;
-    try t.expect(cache.matches(&run, 10));
-    run.points[1] = 'ខ';
-    try t.expectEqual(3, try cache.map(&run, 12));
-    try t.expectEqualSlices(u32, &.{ 10, 10, 11, 12 }, run.columns[0..4]);
-}
-
 test "shaper anchors subscripts without moving the next glyph" {
     var run: Run = .{};
     for ([_]u21{ 'A', 'ក', '្', 'រ', 'B' }, [_]u32{ 0, 1, 1, 2, 3 }) |cp, x| {

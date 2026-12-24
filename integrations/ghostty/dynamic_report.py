@@ -71,6 +71,10 @@ def validate(frame, mode, text):
 def summarize(batches, mode, text, op):
     if len(batches) != 10:
         raise ValueError("expected ten batches")
+    return summarize_batches(batches, mode, text, op)
+
+
+def summarize_batches(batches, mode, text, op):
     totals = dict.fromkeys(FIELDS[3:], 0)
     medians, tails = [], []
     missing = 0

@@ -10,6 +10,13 @@ def samples(rows):
 
 
 class DynamicTest(unittest.TestCase):
+    def test_one_batch_cannot_qualify_for_m6(self):
+        from dynamic_report import summarize_batches
+        trial = samples(40)[:1]
+        with self.assertRaises(ValueError):
+            summarize(trial, "shared", "dense", "scroll")
+        self.assertEqual(summarize_batches(trial, "shared", "dense", "scroll")["missing"], 0)
+
     def test_boundary_and_extra_callbacks(self):
         spans = {text: {"initial": [0, 1], **{op: [list(range(1, COUNT + 2))]
                                             for op in OPS}} for text in TEXT}
