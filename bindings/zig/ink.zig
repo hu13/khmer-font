@@ -78,6 +78,10 @@ pub const Batch = struct {
     }
 
     pub fn append(self: *Batch, row: anytype, first: usize, start: u16, columns: u16, cell: u32, complete: bool, last: bool) void {
+        self.appendHeight(0, row, first, start, columns, cell, complete, last);
+    }
+
+    pub fn appendHeight(self: *Batch, height: u32, row: anytype, first: usize, start: u16, columns: u16, cell: u32, complete: bool, last: bool) void {
         if (self.end != first or self.start != start or self.columns != columns) self.flush(row, cell);
         if (self.first == self.end) {
             self.first = first;
@@ -88,17 +92,49 @@ pub const Batch = struct {
         if (!complete) {
             self.flush(row, cell);
         } else if (last) {
+            if (height != 0) fitHeight(row[self.first..self.end], height);
             _ = contain(row[self.first..self.end], start, columns, cell);
             self.first = self.end;
         }
     }
 };
 
+// Metal places the top edge at cell_height - bearing. Keep a common
+// vertical transform for the whole shaped run, including stacked marks.
+pub fn fitHeight(quads: anytype, height: u32) void {
+    if (quads.len == 0 or height < 4 or height > 32767) return;
+    var top: i32 = std.math.minInt(i16);
+    var bottom: i32 = std.math.maxInt(i16);
+    for (quads) |q| {
+        if (q.atlas != .grayscale or q.fit_y != 255 or q.glyph_size[1] > 32767) return;
+        top = @max(top, q.bearings[1]);
+        bottom = @min(bottom, @as(i32, q.bearings[1]) - @as(i32, @intCast(q.glyph_size[1])));
+    }
+    const limit: i32 = @intCast(height - 1);
+    if (bottom >= 1 and top <= limit) return;
+    const span = top - bottom;
+    if (span <= limit - 1) {
+        const shift = if (bottom < 1) 1 - bottom else limit - top;
+        for (quads) |*q| q.bearings[1] = @intCast(@as(i32, q.bearings[1]) + shift);
+        return;
+    }
+    // Independent rounding of bitmap height and origin can cost one pixel.
+    const scale = @divTrunc((limit - 2) * 255, span);
+    if (scale == 0) return;
+    for (quads) |*q| {
+        const offset = @as(i32, q.bearings[1]) - bottom;
+        q.bearings[1] = @intCast(2 + @divTrunc(offset * scale + 127, 255));
+        q.fit_y = @intCast(scale);
+        q.bools.khmer_scaled = true;
+    }
+}
+
 const TestQuad = struct {
     grid_pos: [2]u16,
     bearings: [2]i16,
     glyph_size: [2]u32,
     fit_x: u8 = 255,
+    fit_y: u8 = 255,
     bools: struct { khmer_scaled: bool = false } = .{},
     atlas: enum { grayscale, color } = .grayscale,
 };
@@ -245,4 +281,40 @@ test "only plain numeric runs get per-cell fitting and a gap" {
     for (0..q.len) |i| try std.testing.expect(fitDigit(q[i..][0..1], '៣', 17));
     try std.testing.expectEqual(@as(u32, 17), (23 * @as(u32, q[0].fit_x) + 127) / 255);
     try std.testing.expectEqual(@as(i16, 2), q[1].bearings[0]);
+}
+
+test "stock grid leaves fitting ink alone and translates a low mark with its base" {
+    var q = [_]TestQuad{ quad(1, 2, 12), quad(2, 0, 9) };
+    q[0].bearings[1] = 19;
+    q[1].bearings[1] = 16;
+    const original = q;
+    fitHeight(&q, 21);
+    try std.testing.expectEqualDeep(original, q);
+    for (&q) |*g| g.bearings[1] -= 5;
+    fitHeight(&q, 21);
+    try std.testing.expectEqual(@as(i16, 18), q[0].bearings[1]);
+    try std.testing.expectEqual(@as(i16, 15), q[1].bearings[1]);
+    try std.testing.expectEqual(@as(u8, 255), q[0].fit_y);
+}
+
+test "stock grid fits stacked marks together without changing horizontal placement" {
+    var q = [_]TestQuad{ quad(1, 2, 12), quad(2, 0, 9), quad(2, 0, 7) };
+    q[0].bearings[1] = 10;
+    q[1].bearings[1] = 20;
+    q[2].bearings[1] = 31;
+    const original = q;
+    for (8..35) |h| {
+        q = original;
+        var batch: Batch = .{};
+        batch.appendHeight(@intCast(h), q[0..1], 0, 1, 2, 18, true, false);
+        batch.appendHeight(@intCast(h), &q, 1, 1, 2, 18, true, true);
+        for (q, original) |g, old| {
+            try std.testing.expectEqual(old.grid_pos, g.grid_pos);
+            try std.testing.expectEqual(old.bearings[0], g.bearings[0]);
+            try std.testing.expectEqual(old.glyph_size, g.glyph_size);
+            try std.testing.expectEqual(q[0].fit_y, g.fit_y);
+            const pixels = @max(1, (g.glyph_size[1] * g.fit_y + 127) / 255);
+            try std.testing.expect(g.bearings[1] < h and g.bearings[1] > pixels);
+        }
+    }
 }

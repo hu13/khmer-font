@@ -1,0 +1,87 @@
+"""Compare the 15 pt grid across ASCII, mixed Khmer and a return to ASCII."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+from PIL import Image
+import digits
+import measure
+import visual
+
+CASES = ("ascii", "mixed", "return")
+
+
+def fixture(path):
+    time.sleep(.65)
+    if tuple(os.get_terminal_size()) != (40, 40):
+        raise ValueError(os.get_terminal_size())
+    for case in CASES:
+        rows = (*digits.ROWS, "  ស្ត្រី ក្នុង សិទ្ធិ ខ្ញុំ ព្រះ") if case == "mixed" else ("  The quick brown fox 0123456789",)
+        os.write(1, ("\033[?25l\033[2J\033[H" + "\r\n".join(rows * (40 // len(rows)))).encode())
+        time.sleep(.25)
+        visual.checkpoint(path, case)
+
+
+def check(out):
+    control = visual.pixels(out / "stock-ascii.png")
+    results = {}
+    for mode in ("stock", "disabled", "shared"):
+        for case in CASES:
+            name = f"{mode}-{case}"
+            result = visual.pixels(out / (name + ".png"))
+            if result[0] != control[0] or (case != "mixed" and result != control):
+                raise ValueError(f"stock grid or ASCII changed at {name}")
+            results[name] = result
+    if results["stock-mixed"] != results["disabled-mixed"] or results["stock-mixed"] == results["shared-mixed"]:
+        raise ValueError("unexpected disabled image or missing Khmer rendering")
+    with Image.open(out / "shared-mixed.png") as image:
+        gray = image.convert("L")
+    w, h = gray.width // 40, gray.height // 40
+    for row in range(40):
+        band = gray.crop((0, row*h, gray.width, (row+1)*h))
+        scan = band.point(lambda x: 255 if x > 100 else 0).getprojection()[1]
+        if not any(scan) or scan[0] or scan[-1]:
+            raise ValueError(f"bad row clearance at {row}")
+    for col in range(2, 23, 2):
+        def tile(row):
+            return gray.crop((w*col, h*row, w*(col+1), h*(row+1)))
+        if tile(3).getextrema()[1] < 100 or tile(2).tobytes() != tile(3).tobytes():
+            raise ValueError(f"separator changed at {col}")
+    for row, col in [(0, 6), (2, 9), (4, 16), (4, 17), (4, 18), (4, 23), (5, 2)]:
+        strokes = ["".join("#" if gray.getpixel((w*col+x, h*row+y)) > 100 else " " for x in range(w)) for y in range(h)]
+        if not any(len(s.split()) == 3 for s in strokes):
+            raise ValueError(f"missing digit strokes at {row}, {col}")
+    (out / "grid.json").write_text(json.dumps(results, indent=2) + "\n")
+    print("15 pt cell pixels", w, h)
+
+
+def run(root, out):
+    out.mkdir()
+    helper = out / "window"
+    subprocess.run(["swiftc", Path(__file__).with_name("window.swift"), "-o", helper], check=True)
+    for mode in ("stock", "disabled", "shared"):
+        app = root / ("dyn-stock" if mode == "stock" else "dyn-full") / "macos/build/ReleaseLocal/Ghostty.app/Contents/MacOS/ghostty"
+        measure.check_presentation(str(app), True)
+        path = out / (mode + ".json")
+        args = [str(app), "--config-default-files=false", "--shell-integration=none",
+                "--window-save-state=never", "--quit-after-last-window-closed=true",
+                "--window-decoration=none", "--resize-overlay=never", "--window-padding-x=0",
+                "--window-padding-y=0", "--font-size=15", "--window-width=40", "--window-height=40",
+                "-e", "/usr/bin/python3", str(Path(__file__).resolve()), "fixture", str(path)]
+        env = {k: v for k, v in os.environ.items() if not k.startswith("KHMER_")}
+        if mode == "shared":
+            env.update(KHMER_POC="1", KHMER_AUTO_ROWS="1", KHMER_NATURAL="1")
+        with path.with_suffix(".log").open("wb") as log:
+            visual.run_window(args, env, log, helper, mode, path, "grid", mode,
+                              background=True, cases=CASES, width=40)
+    check(out)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "fixture":
+        fixture(Path(sys.argv[2]))
+    else:
+        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())

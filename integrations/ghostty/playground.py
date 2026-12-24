@@ -21,6 +21,14 @@ def check_source(host):
         raise ValueError("prepare with KHMER_ENGINE=zig first")
 
 
+def compact(host):
+    return "// Khmer stock grid." in (host / "src/font/SharedGrid.zig").read_text()
+
+
+def bundle_id(host):
+    return BUNDLE + (".stockgrid" if compact(host) else "")
+
+
 def prepare(host):
     check_source(host)
     project = host / "macos/Ghostty.xcodeproj/project.pbxproj"
@@ -33,6 +41,8 @@ def prepare(host):
         if text.count(old) != count:
             raise ValueError(old)
         text = text.replace(old, new)
+    if compact(host):
+        text = text.replace(BUNDLE, bundle_id(host)).replace('"Ghostty Khmer Zig"', '"Ghostty Khmer Zig Compact"')
     project.write_text(text)
     replace(host / "macos/Sources/Ghostty/Ghostty.Config.swift",
             "            } else {\n                ghostty_config_load_default_files(cfg)",
@@ -62,14 +72,14 @@ def package(host, corpus, out):
     src = host / "macos/build/ReleaseLocal/Ghostty.app"
     ident = subprocess.check_output(["plutil", "-extract", "CFBundleIdentifier", "raw",
                                      src / "Contents/Info.plist"], text=True).strip()
-    if ident != BUNDLE:
+    if ident != bundle_id(host):
         raise ValueError("wrong bundle identifier")
     exe = src / "Contents/MacOS/ghostty"
     check_binary(exe)
     if out.with_suffix(".zip").exists() or out.suffix:
         raise ValueError("choose a fresh directory name without a suffix")
     out.mkdir()
-    app = out / NAME
+    app = out / ("Ghostty Khmer Zig Compact.app" if compact(host) else NAME)
     subprocess.run(["ditto", src, app], check=True)
     resources = app / "Contents/Resources"
     shutil.copyfile(HERE / "playground/khmer-play.conf", resources / "khmer-play.conf")
@@ -78,6 +88,8 @@ def package(host, corpus, out):
     rev = subprocess.check_output(["git", "-C", HERE, "rev-parse", "HEAD"], text=True).strip()
     digest = hashlib.sha256((out / "mixed-khmer.txt").read_bytes()).hexdigest()
     readme = (HERE / "playground/README.txt").read_text()
+    if compact(host):
+        readme = readme.replace(NAME, app.name).replace("automatic row height", "stock row height with tall Khmer fitted inside each row")
     (out / "Read me.txt").write_text(readme + f"khmer-font packaging checkout {rev}\nCorpus SHA-256 {digest}\n")
     shutil.copyfile(HERE / "LICENSE.ghostty", out / "LICENSE.ghostty")
     subprocess.run(["codesign", "--force", "--sign", "-", "--preserve-metadata=entitlements,flags", app], check=True)

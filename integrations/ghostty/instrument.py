@@ -51,7 +51,13 @@ elif (host / "src/font/shaper/khmer_layout.zig").exists():
     path = "src/font/shaper/khmer_layout.zig"
     edit(path, "const groups = try run.map(end);", '@import("../../m2e.zig").maps += 1;\n            const groups = try run.map(end);')
     edit(path, "    if (!automatic) {", '    @import("../../m2e.zig").places += 1;\n    if (!automatic) {')
-    edit(path, "    const margin = ", '    std.debug.print("M2E_GRID\\n", .{});\n    const margin = ')
+    grid = "src/font/SharedGrid.zig"
+    marker = "    // Khmer stock grid."
+    if marker in (host / grid).read_text():
+        edit(grid, marker, r'''    if (@import("../global.zig").khmer.enabled) std.debug.print("M2E_GRID\n", .{});
+    // Khmer stock grid.''')
+    else:
+        edit(path, "    const margin = ", '    std.debug.print("M2E_GRID\\n", .{});\n    const margin = ')
 if (host / "src/font/shaper/khmer_layout.zig").exists():
     edit("src/font/shaper/coretext.zig","            // On a shape-cache miss,",'''            if (run.khmer_natural) @import("../../m2e.zig").misses += 1;
             // On a shape-cache miss,''')

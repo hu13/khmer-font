@@ -35,3 +35,6 @@ git -C "$host" apply "$PWD/integrations/ghostty/ink.patch"
 if [ "${KHMER_SHARED:-1}" = 1 ]; then
     git -C "$host" apply "$PWD/integrations/ghostty/shared.patch"
 fi
+if [ "${KHMER_GRID:-}" = stock ]; then
+    python3 -B "$PWD/integrations/ghostty/stock_grid.py" "$host"
+fi

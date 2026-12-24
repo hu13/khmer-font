@@ -521,3 +521,17 @@ unzip -tq bin/Ghostty-Khmer-Zig.zip
 Omit both playground steps for the ordinary opt-in host. Enable it with `KHMER_POC=1 KHMER_NATURAL=1 KHMER_AUTO_ROWS=1`. The playground alone turns these on at startup and uses a distinct local bundle ID, bundled settings and ad-hoc signature. It is intended for local testing. The default engine remains Go. `KHMER_SHARED=0` selects the older Go-backed reference and cannot be combined with Zig.
 
 Use Zig 0.16 for standalone checks. Run `zig test bindings/zig/khmer_native.zig` without Go. Run `KTE_CORPUS=/path/to/khmer_corpus.json make native` to include the optional pinned corpus in differential tests with the Go archive. For dedicated background diagnostics, use a separate fresh checkout and run `KHMER_ENGINE=zig python3 -B integrations/ghostty/dynamic_probe.py "$HOST" full` in place of preparation. The instrumented counters measure algorithm invocations. Zig makes zero Go calls. Never package an instrumented build.
+
+### Stock grid playground
+
+The original automatic row probe reserves vertical room at grid creation even for ASCII. The compact variant preserves Ghostty’s original cell height and baseline throughout the session. This avoids reflow when Khmer appears or scrolls away. Horizontal grouping and natural spacing stay enabled. Complete grayscale Khmer runs that cross the inset first shift as one unit. Only oversized runs scale vertically. Digits use the same height policy independently. The cached glyphs, Unicode, grid coordinates and non-Khmer paths stay unchanged.
+
+Use the [Go-free build instructions](#go-free-zig-experiment) with a fresh checkout and the following preparation command. Use a new output directory such as `bin/Ghostty-Khmer-Zig-Compact` when packaging. The compact app has its own bundle ID.
+
+```sh
+KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
+```
+
+For a separate background probe, use both variables with `dynamic_probe.py "$HOST" full`. Build that host as dyn-full and a stock background control as dyn-stock under the same root. Run `python3 -B integrations/ghostty/stock_grid_check.py "$ROOT" "$OUT"` with a fresh output directory. This checks stock dimensions, ASCII pixel parity before and after Khmer, separators, digit strokes and row boundaries at 15 pt.
+
+Keep the variant opt-in. A tall stack can compress nearby glyphs in the same shaped run, and disjoint runs can shift independently. Incomplete batches, unsupported atlases and unrepresentable transforms retain host vertical placement. Review the [measured limits](../../benchmarks/results/zig-native/stock-grid/README.md) and [#20](https://github.com/hu13/khmer-font/issues/20) before considering a default.
