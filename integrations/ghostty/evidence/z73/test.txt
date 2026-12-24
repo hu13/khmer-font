@@ -1,0 +1,10 @@
+stock
+error: 'font.SharedGridSet.test.Khmer fallback marks fit the primary grid' failed:
+try testing.expect(top >= glyph.height);
+Build Summary: 117/119 steps succeeded (1 failed); 78/79 tests passed (1 failed)
+fit
+Build Summary: 119/119 steps succeeded; 79/79 tests passed
+revert
+error: 'font.SharedGridSet.test.Khmer fallback marks fit the primary grid' failed:
+try testing.expect(top >= glyph.height);
+Build Summary: 117/119 steps succeeded (1 failed); 78/79 tests passed (1 failed)

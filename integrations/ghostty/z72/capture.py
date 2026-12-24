@@ -46,7 +46,7 @@ def fixture(ready):
     time.sleep(12)
 
 
-def capture(app, helper, out):
+def capture(app, helper, out, points=18):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import measure
     import visual
@@ -58,7 +58,7 @@ def capture(app, helper, out):
         ready.unlink(missing_ok=True)
         cmd = [app, "--config-default-files=false", "--window-save-state=never", "--shell-integration=none",
                "--window-decoration=none", "--quit-after-last-window-closed=true", "--window-padding-x=0",
-               "--window-padding-y=0", "--font-size=18", "--window-width=64", "--window-height=16",
+               "--window-padding-y=0", f"--font-size={points}", "--window-width=64", "--window-height=16",
                *flags, "-e", "/usr/bin/python3", str(Path(__file__).resolve()), str(ready.resolve())]
         env = {k: v for k,v in os.environ.items() if not k.startswith(("KHMER_", "M2E_"))}
         env["GHOSTTY_LOG"] = "stderr"
@@ -86,4 +86,4 @@ if __name__ == "__main__":
             Path(sys.argv[1] + ".error").write_text(repr(exc))
             raise
     else:
-        capture(*map(Path, sys.argv[1:]))
+        capture(*map(Path, sys.argv[1:4]), points=int(sys.argv[4]) if len(sys.argv) == 5 else 18)

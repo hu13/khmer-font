@@ -6,13 +6,17 @@
 
 ## Z7 checkpoints
 
-**Next action on 2026-12-24** — For Z7.3, reduce the [red native diagnostic](../integrations/ghostty/z72/trace.zig) to a portable regression test. Try a consistent fallback scale and baseline for the offending face that keeps adjacent rows legible at fixed grid height. Retain the base control. Check small sizes before deciding whether the trade-off is acceptable.
+**Next action on 2026-12-24** — Z7.4 starts with [native review of the actual-size captures](../integrations/ghostty/evidence/z73/compare.html), particularly 12 pt and the gaps in សក្តានុពល and Aក្រB. Check the full bar cell, interaction behavior and matched performance before deciding whether to propose this narrow CoreText change.
 
 - [x] **Z7.1 · Vouch and technical explanation.** [@jcollie vouched for @hu13](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20704155). [@vancluever asked about fixed cells and font installation](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20704824). [The owner’s reply and slides](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20705024) explain the native Zig prototype. No maintainer has confirmed the design or patch scope in that thread.
 - [x] **Z7.2 · Clean reproduction and diagnosis.** [Stock evidence](../integrations/ghostty/evidence/z72/) reproduces adjacent-row overlap before GPU drawing. Fallback sizing amplifies a natural ink-height mismatch. The independent shapers agree on the mark origins. The horizontal case remains under [#25](https://github.com/hu13/khmer-font/issues/25).
-- [ ] **Z7.3 · Native regression test and minimal fix.** Add one deterministic test to Ghostty. Record failure on stock, success with the smallest fix and failure again after reverting only the fix. Keep the CLI, Go reference, diagnostic probes and Balanced configuration out of the patch.
+- [x] **Z7.3 · Native regression test and minimal fix.** The [three-file candidate](../integrations/ghostty/z73/khmer-fit.patch) applies to 44d45fd8. [The same native test](../integrations/ghostty/evidence/z73/test.txt) fails on stock, passes with the candidate and fails after reversing only the fix. Scope is the vertical fixture with CoreText on macOS. No Go, CLI, instrumentation or Balanced configuration enters the patch.
 - [ ] **Z7.4 · Candidate validation.** Run the [interaction and performance checks](#4-verify-the-candidate) on the extracted change. Compare uninstrumented ASCII iteration and shaping with stock and profile the disabled path under [#12](https://github.com/hu13/khmer-font/issues/12). Obtain owner review under [#19](https://github.com/hu13/khmer-font/issues/19). For shared code, cover Linux under [#22](https://github.com/hu13/khmer-font/issues/22).
 - [ ] **Z7.5 · Upstream readiness.** Record the maintainer scope decision, actual backend coverage and AI disclosure in [#28](https://github.com/hu13/khmer-font/issues/28). Keep upstream posting and PR submission subject to explicit authorization.
+
+### Fixed-height candidate
+
+[Z7.3 captures and limitations](../integrations/ghostty/evidence/z73/) on macOS 27.2.1 at 2× revise the earlier assumption that a separate shaping path might be necessary for the vertical case. Line-height normalization alone left the bottom mark outside the row. A fallback-specific baseline plus that normalization removed the measured vertical overlap at 12 and 18 pt in both tested families. The change is intentionally limited to Khmer MN and Khmer Sangam MN. Family-specific handling is a proposed trade-off pending review. It does not fix every horizontal bearing or prove the preferred size for readers. [Glyph benchmarks](../benchmarks/results/z73/) are separate from the live acceptance run.
 
 ### What the comparison establishes
 

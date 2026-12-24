@@ -1,0 +1,151 @@
+diff --git a/src/font/Collection.zig b/src/font/Collection.zig
+index dec64f659..0ebc3d80a 100644
+--- a/src/font/Collection.zig
++++ b/src/font/Collection.zig
+@@ -234,10 +234,13 @@ fn getFaceFromEntry(
+             // Calculate the scale factor for this
+             // entry now that we have a loaded face.
+             if (entry.scale_factor == .adjustment) {
+-                const factor = self.scaleFactor(
+-                    face.getMetrics(),
+-                    entry.scale_factor.adjustment,
+-                );
++                const metrics = face.getMetrics();
++                var adjustment = entry.scale_factor.adjustment;
++                if (comptime options.backend == .coretext) {
++                    if (adjustment == .ic_width and face.fitKhmerLine(metrics))
++                        adjustment = .line_height;
++                }
++                const factor = self.scaleFactor(metrics, adjustment);
+                 entry.scale_factor = .{ .scale = factor };
+             }
+
+diff --git a/src/font/SharedGridSet.zig b/src/font/SharedGridSet.zig
+index 6383805d8..9869a9cfd 100644
+--- a/src/font/SharedGridSet.zig
++++ b/src/font/SharedGridSet.zig
+@@ -851,3 +851,56 @@ test SharedGridSet {
+     set.deref(key1);
+     try testing.expectEqual(@as(usize, 0), set.count());
+ }
++
++test "Khmer fallback marks fit the primary grid" {
++    if (comptime font.options.backend != .coretext) return error.SkipZigTest;
++    const terminal = @import("../terminal/main.zig");
++    const testing = std.testing;
++    const alloc = testing.allocator;
++    var set = try SharedGridSet.init(alloc);
++    defer set.deinit();
++    var cfg = try Config.default(alloc);
++    defer cfg.deinit();
++    try cfg.@"font-codepoint-map".parseCLI(cfg._arena.?.allocator(), "U+1780-U+17FF=Khmer MN");
++    var dc = try DerivedConfig.init(alloc, &cfg);
++    defer dc.deinit();
++    for ([_]f32{ 18, 12 }) |points| {
++        const key, const grid = try set.ref(&dc, .{ .points = points, .xdpi = 144, .ydpi = 144 });
++        defer set.deref(key);
++        const metrics = grid.metrics;
++        var shaper = try font.shape.Shaper.init(alloc, .{});
++        defer shaper.deinit();
++
++        for ([_][]const u8{ "ខ", "ខ្ញុំ", "ក្រ" }, [_]usize{ 1, 4, 2 }) |text, glyph_count| {
++            var t = try terminal.Terminal.init(testing.io, alloc, .{
++                .cols = 8,
++                .rows = 2,
++                .default_modes = .{ .grapheme_cluster = true },
++            });
++            defer t.deinit(alloc);
++            var stream = t.vtStream();
++            defer stream.deinit();
++            stream.nextSlice(text);
++            var state: terminal.RenderState = .empty;
++            defer state.deinit(alloc);
++            try state.update(alloc, &t);
++            var it = shaper.runIterator(.{ .grid = grid, .cells = state.row_data.get(0).cells.slice() });
++            const run = (try it.next(alloc)).?;
++            const face = try grid.resolver.collection.getFace(run.font_index);
++            var buf: [128]u8 = undefined;
++            const family = face.font.copyFamilyName();
++            defer family.release();
++            if (!std.mem.eql(u8, family.cstring(&buf, .utf8) orelse "", "Khmer MN")) return error.SkipZigTest;
++            const cells = try shaper.shape(run);
++            try testing.expectEqual(glyph_count, cells.len);
++            try testing.expectEqual(@as(u16, if (glyph_count == 1) 1 else 2), run.cells);
++            for (cells) |cell| {
++                const glyph = (try grid.renderGlyph(alloc, run.font_index, cell.glyph_index, .{ .grid_metrics = metrics })).glyph;
++                try testing.expect(glyph.height > 0);
++                const top = glyph.offset_y + cell.y_offset;
++                try testing.expect(top <= metrics.cell_height);
++                try testing.expect(top >= glyph.height);
++            }
++        }
++    }
++}
+diff --git a/src/font/face/coretext.zig b/src/font/face/coretext.zig
+index f9fd78e28..28a13dac7 100644
+--- a/src/font/face/coretext.zig
++++ b/src/font/face/coretext.zig
+@@ -11,6 +11,9 @@ const quirks = @import("../../quirks.zig");
+ const log = std.log.scoped(.font_face);
+
+ pub const Face = struct {
++    /// Fraction of the row below the baseline for line-fitted fallbacks.
++    line_baseline: ?f64 = null,
++
+     /// Our font face
+     font: *macos.text.Font,
+
+@@ -211,11 +214,30 @@ pub const Face = struct {
+         return family_name.cstring(buf, .utf8) orelse error.OutOfMemory;
+     }
+
++    // These fallback faces contain Latin glyphs whose x-height gives
++    // Khmer subjoined consonants and dependent vowels too little room.
++    // Decide once per face so text order and run contents cannot change it.
++    pub fn fitKhmerLine(self: *Face, metrics: font.Metrics.FaceMetrics) bool {
++        const family = self.font.copyFamilyName();
++        defer family.release();
++        var buf: [64]u8 = undefined;
++        const name_str = family.cstring(&buf, .utf8) orelse return false;
++        if (!std.mem.eql(u8, name_str, "Khmer MN") and
++            !std.mem.eql(u8, name_str, "Khmer Sangam MN")) return false;
++        const height = metrics.lineHeight();
++        if (!(height > 0)) return false;
++        const baseline = (metrics.line_gap / 2 - metrics.descent) / height;
++        if (!(baseline > 0 and baseline < 1)) return false;
++        self.line_baseline = baseline;
++        return true;
++    }
++
+     /// Resize the font in-place. If this succeeds, the caller is responsible
+     /// for clearing any glyph caches, font atlas data, etc.
+     pub fn setSize(self: *Face, opts: font.face.Options) !void {
+         // We just create a copy and replace ourself
+-        const face = try initFontCopy(self.font, opts);
++        var face = try initFontCopy(self.font, opts);
++        face.line_baseline = self.line_baseline;
+         self.deinit();
+         self.* = face;
+     }
+@@ -248,7 +270,8 @@ pub const Face = struct {
+         // Initialize a font based on these attributes.
+         const ct_font = try self.font.copyWithAttributes(0, null, desc);
+         errdefer ct_font.release();
+-        const face = try initFont(ct_font, new_opts);
++        var face = try initFont(ct_font, new_opts);
++        face.line_baseline = self.line_baseline;
+         self.deinit();
+         self.* = face;
+     }
+@@ -342,7 +365,10 @@ pub const Face = struct {
+
+         // We need to add the baseline position before passing to the constrain
+         // function since it operates on cell-relative positions, not baseline.
+-        const cell_baseline: f64 = @floatFromInt(metrics.cell_baseline);
++        const cell_baseline: f64 = if (self.line_baseline) |fraction|
++            @round(cell_height * fraction)
++        else
++            @floatFromInt(metrics.cell_baseline);
+
+         const glyph_size = constraint.constrain(
+             .{

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Khmer fallback review · Ghostty</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#11161b;color:#ebeff3}
+body{max-width:1500px;margin:auto;padding:3vw}
+h1{font-size:clamp(1.6rem,3vw,2.5rem);letter-spacing:-.04em;margin:0}
+p{color:#c1cad3;max-width:84ch}
+label{display:inline-grid;gap:.25rem;margin:0 1rem .8rem 0;color:#8ddfc8}
+select{font:inherit;color:white;background:#24323d;border:1px solid #516574;border-radius:6px;padding:.35em}
+main{display:flex;flex-wrap:wrap;gap:1.2rem}
+figure{margin:0;max-width:100%;overflow:auto}
+figcaption{padding:.6rem 0;font-weight:600}
+img{display:block;border-radius:6px}
+small{color:#a8b9c9}
+</style>
+<h1>Khmer in a fixed terminal grid</h1>
+<p>Check the third column for collisions between ខ្ញុំ and ក្រ. Compare the spacing within សក្តានុពល and the size of Khmer next to Latin letters in the bottom row.</p>
+<label>Font size<select id="points"><option>18</option><option>12</option></select></label>
+<label>Fallback<select id="face"><option value="stock">Khmer MN</option><option value="no-liga">Khmer MN · liga and calt off</option><option value="sangam">Khmer Sangam MN</option></select></label>
+<label>View<select id="zoom"><option value="0.5">Original size on a 2× display</option><option value="1">Device pixels</option><option value="2">Enlarged</option></select></label>
+<main>
+<figure><figcaption>Stock Ghostty</figcaption><img alt="Stock terminal fixture"></figure>
+<figure><figcaption>Candidate · line height and baseline</figcaption><img alt="Same fixture with fitted fallback"></figure>
+</main>
+<p><small>Ghostty 44d45fd8 · macOS CoreText · 64 columns × 16 rows · Default spacing · Actual background window captures</small></p>
+<script>
+const [points,face,zoom]=document.querySelectorAll("select");
+function render(){
+  const large=points.value==="18";
+  const folders=[large?"../z72":"stock12","fit"+points.value];
+  document.querySelectorAll("img").forEach((img,i)=>{
+    img.src=folders[i]+"/"+face.value+".png";
+    img.width=(large?1408:896)*Number(zoom.value);
+  });
+}
+document.addEventListener("change",render);
+render();
+</script>
+</html>
