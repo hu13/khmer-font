@@ -138,7 +138,7 @@ func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + 
 func addFishStartup(s, program string, on bool) string {
 	block := blockFrom + "\nset -gx PATH $PATH " + quote(filepath.Dir(program)) + "\n"
 	if on {
-		block += `if status is-interactive; and test -t 0; and test -t 1; and test "$KHMER_FONT_ACTIVE" != (tty); and test -x ` + quote(program) +
+		block += `if status is-interactive; and test "$TERM_PROGRAM" != WarpTerminal; and test -t 0; and test -t 1; and test "$KHMER_FONT_ACTIVE" != (tty); and test -x ` + quote(program) +
 			"\n  " + quote(program) + " start; and exit; or stty sane\nend\n"
 	}
 	return block + blockTo + "\n" + removeStartup(s)
@@ -146,11 +146,12 @@ func addFishStartup(s, program string, on bool) string {
 
 // addStartup puts our block first, so the outer shell does not load everything twice.
 // It makes the khmer-font command available and, when on is set, joins Khmer in every new
-// window. If the converter cannot start, the normal shell continues.
+// window except Warp. Warp sources the startup file during initialization and
+// needs it to return before it can accept commands. Use run there instead.
 func addStartup(s, program string, on bool) string {
 	block := blockFrom + "\nexport PATH=\"$PATH\":" + quote(filepath.Dir(program)) + "\n"
 	if on {
-		block += `if [ -t 0 ] && [ -t 1 ] && [ "$KHMER_FONT_ACTIVE" != "$(tty)" ] && [ -z "$ZSH_EXECUTION_STRING$BASH_EXECUTION_STRING" ] && [ -x ` + quote(program) + " ]; then\n" +
+		block += `if [ "${TERM_PROGRAM-}" != WarpTerminal ] && [ -t 0 ] && [ -t 1 ] && [ "$KHMER_FONT_ACTIVE" != "$(tty)" ] && [ -z "$ZSH_EXECUTION_STRING$BASH_EXECUTION_STRING" ] && [ -x ` + quote(program) + " ]; then\n" +
 			"  case $- in *i*) " + quote(program) + " start && exit; stty sane ;; esac\nfi\n"
 	}
 	return block + blockTo + "\n" + removeStartup(s)

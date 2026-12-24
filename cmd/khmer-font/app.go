@@ -416,7 +416,7 @@ func (a *app) setup(ask bool, ready string) error {
 		if !first && !a.On { // keep "No" selected for people who said no
 			start = 1
 		}
-		i, err := choose("Join Khmer in every new terminal window?", start, "Yes", "No, I will type: khmer-font run")
+		i, err := choose("Join Khmer automatically in supported terminals?", start, "Yes", "No, I will type: khmer-font run")
 		if err != nil {
 			return err
 		}
@@ -424,6 +424,9 @@ func (a *app) setup(ask bool, ready string) error {
 	}
 	if err := a.autostart(a.On); err != nil {
 		return err
+	}
+	if err := installWarpTab(warpDir(a.home)); err != nil {
+		fmt.Println("! Could not install the Warp tab:", err)
 	}
 	showRestart(fmt.Sprintf("%s: %s, size %s", ready, a.Font, a.Size))
 	return nil
@@ -457,6 +460,9 @@ func (a *app) uninstall(ask bool) error {
 	if _, err := editFile(vscodeSettings(a.home), removeVSCodeFont); err != nil {
 		fmt.Println("! VS Code not changed:", err)
 	}
+	if err := removeWarpTab(warpDir(a.home)); err != nil {
+		fmt.Println("! Could not remove the Warp tab:", err)
+	}
 	if err := clearStartup(a.home, a.program()); err != nil {
 		return err
 	}
@@ -478,9 +484,9 @@ func (a *app) homeMenu() error {
 	if !a.installed() {
 		return a.setup(true, readyText)
 	}
-	auto := "Turn on in every new window"
+	auto := "Turn on automatic joining"
 	if a.On {
-		auto = "Turn off in new windows"
+		auto = "Turn off automatic joining"
 	}
 	i, err := choose(fmt.Sprintf("khmer-font %s   %s, size %s", version, a.Font, a.Size), 0,
 		"Change font", "Change letter size", "Preview", auto, "Update", "Uninstall")
@@ -509,7 +515,7 @@ func (a *app) toggle(on bool) error {
 		return err
 	}
 	if a.On {
-		done("On in every new window")
+		done("Automatic joining enabled in supported terminals")
 	} else {
 		done("Off. Start it in one window with: khmer-font run")
 	}

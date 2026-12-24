@@ -21,6 +21,7 @@ const oldRC = "alias hi=\"echo hi\"\n"
 func tempApp(t *testing.T) *app {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("XDG_DATA_HOME", "")
 	t.Setenv("SHELL", "/bin/zsh")
 	t.Setenv("ZDOTDIR", "")
 	must(t, os.WriteFile(filepath.Join(home, ".zshrc"), []byte(oldRC), 0o600))
@@ -70,6 +71,9 @@ func TestChooseFontSizeAndOwnFile(t *testing.T) {
 
 func TestOnOffAndUninstall(t *testing.T) {
 	a := tempApp(t)
+	must(t, os.MkdirAll(warpDir(a.home), 0o755))
+	must(t, a.setup(false, readyText))
+	tab := warpTabPath(warpDir(a.home))
 	rc := filepath.Join(a.home, ".zshrc")
 	must(t, a.toggle(true))
 	if s := string(read(t, rc)); !strings.Contains(s, " start && exit") || !strings.HasSuffix(s, oldRC) {
@@ -79,7 +83,13 @@ func TestOnOffAndUninstall(t *testing.T) {
 	if s := string(read(t, rc)); strings.Contains(s, " start && exit") || !strings.Contains(s, "PATH") {
 		t.Errorf("off wrote %q", s)
 	}
+	if string(read(t, tab)) != warpTab {
+		t.Error("Warp tab should still be available with automatic joining off")
+	}
 	must(t, a.uninstall(false))
+	if _, err := os.Stat(tab); !os.IsNotExist(err) {
+		t.Error("Warp tab left behind")
+	}
 	if s := string(read(t, rc)); s != oldRC {
 		t.Errorf("uninstall left %q", s)
 	}
