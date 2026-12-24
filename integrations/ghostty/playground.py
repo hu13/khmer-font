@@ -4,6 +4,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
+import unicodedata
 
 from isolate import HERE, REV, replace
 
@@ -67,6 +69,35 @@ def check_binary(exe):
         raise ValueError("unexpected Go library")
 
 
+def normalize_themes(themes):
+    # Archive Utility decomposes accented filenames. Sign that exact spelling.
+    for path in themes.iterdir():
+        name = unicodedata.normalize("NFD", path.name)
+        if name == path.name:
+            continue
+        target = path.with_name(name)
+        if target.exists() and not target.samefile(path):
+            raise ValueError(f"theme filename collision: {name}")
+        path.rename(target)
+    if any(not unicodedata.is_normalized("NFD", p.name) for p in themes.iterdir()):
+        raise ValueError("theme filename normalization failed")
+
+
+def sign_and_archive(app):
+    out = app.parent
+    resources = app / "Contents/Resources"
+    normalize_themes(resources / "ghostty/themes")
+    subprocess.run(["codesign", "--force", "--sign", "-", "--preserve-metadata=entitlements,flags", app], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+    if (resources / "khmer-play.conf").read_bytes() != (HERE / "playground/khmer-play.conf").read_bytes():
+        raise ValueError("missing or incorrect playground config")
+    subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", out, out.with_suffix(".zip")], check=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        subprocess.run(["ditto", "-x", "-k", out.with_suffix(".zip"), tmp], check=True)
+        extracted = Path(tmp) / out.name / app.name
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", extracted], check=True)
+
+
 def package(host, corpus, out):
     check_source(host)
     src = host / "macos/build/ReleaseLocal/Ghostty.app"
@@ -92,11 +123,7 @@ def package(host, corpus, out):
         readme = readme.replace(NAME, app.name).replace("automatic row height", "stock row height with tall Khmer fitted inside each row")
     (out / "Read me.txt").write_text(readme + f"khmer-font packaging checkout {rev}\nCorpus SHA-256 {digest}\n")
     shutil.copyfile(HERE / "LICENSE.ghostty", out / "LICENSE.ghostty")
-    subprocess.run(["codesign", "--force", "--sign", "-", "--preserve-metadata=entitlements,flags", app], check=True)
-    subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
-    if (resources / "khmer-play.conf").read_bytes() != (HERE / "playground/khmer-play.conf").read_bytes():
-        raise ValueError("missing or incorrect playground config")
-    subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", out, out.with_suffix(".zip")], check=True)
+    sign_and_archive(app)
 
 
 if __name__ == "__main__":

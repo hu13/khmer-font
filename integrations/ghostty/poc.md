@@ -535,3 +535,12 @@ KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
 For a separate background probe, use both variables with `dynamic_probe.py "$HOST" full`. Build that host as dyn-full and a stock background control as dyn-stock under the same root. Run `python3 -B integrations/ghostty/stock_grid_check.py "$ROOT" "$OUT"` with a fresh output directory. This checks stock dimensions, ASCII pixel parity before and after Khmer, separators, digit strokes and row boundaries at 15 pt.
 
 Keep the variant opt-in. A tall stack can compress nearby glyphs in the same shaped run, and disjoint runs can shift independently. Incomplete batches, unsupported atlases and unrepresentable transforms retain host vertical placement. Review the [measured limits](../../benchmarks/results/zig-native/stock-grid/README.md) and [#20](https://github.com/hu13/khmer-font/issues/20) before considering a default.
+
+### macOS archive verification
+
+On macOS 27.2.1 arm64, the original local Ghostty 3b9972e playground at 0cee0db passed ditto extraction but the user’s extracted app reported damage. Strict verification showed 13 added and missing theme paths. After Unicode NFD normalization every path and file hash matched the signed input. Packaging now normalizes theme filenames before signing and verifies a ditto round trip. For local releases also open a fresh copy of each ZIP with Archive Utility and run `codesign --verify --deep --strict` on the extracted app. Both repaired archives passed on 2026-12-24. The b949e44 Compact app also launched in the background. These local builds are ad-hoc signed and have no notarization.
+
+The replacement ZIP SHA-256 values supersede the original archived measurements.
+
+- Compact `b20862394c37e11312d07a557fee814646c319bdc5aefc575575cf97e265ecf4`
+- Original spacing `71f6c224be4cf4ffaaa11445f6b40effbb2ace9fa9a4440dc41502715d3eaecf`

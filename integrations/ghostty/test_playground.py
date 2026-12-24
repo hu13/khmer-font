@@ -25,3 +25,13 @@ class PlaygroundTest(unittest.TestCase):
                 with patch("subprocess.check_output", side_effect=[nm, libs]):
                     with self.assertRaisesRegex(ValueError, "Go library"):
                         playground.check_binary(exe)
+
+    def test_theme_names_match_archive_utility_before_signing(self):
+        with TemporaryDirectory() as folder:
+            themes = Path(folder)
+            (themes / "De Amaral — Nébula 8").write_bytes(b"theme")
+            (themes / "Plain").touch()
+            playground.normalize_themes(themes)
+            playground.normalize_themes(themes)
+            files = {p.name: p.read_bytes() for p in themes.iterdir()}
+            self.assertEqual(files, {"De Amaral — Ne\u0301bula 8": b"theme", "Plain": b""})
