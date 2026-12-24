@@ -1,0 +1,133 @@
+test
++- run test ghostty-test 5 pass, 1 fail (6 total)
+error: 'font.SharedGridSet.test.KhmerStock fallback placement' failed:
+       sangam=false disable=false
+       grid 22x48 baseline from bottom 11
+       grid UTF-32 [1781]
+       ខ Khmer MN px=36 offset=0 cells=1
+         id=115 col=0 delta=0,0 bearing=4,34 size=15x23
+       grid UTF-32 [1781+17d2+1789+17bb+17c6] [0]
+       ខ្ញុំ Khmer MN px=36 offset=0 cells=2
+         id=115 col=0 delta=0,0 bearing=4,34 size=15x23
+         id=234 col=0 delta=22,0 bearing=-18,8 size=15x9
+         id=428 col=0 delta=22,0 bearing=-9,-7 size=6x12
+         id=584 col=0 delta=22,0 bearing=-15,46 size=10x10
+       grid UTF-32 [1780+17d2+179a] [0]
+       ក្រ Khmer MN px=36 offset=0 cells=2
+         id=251 col=0 delta=0,0 bearing=0,34 size=19x39
+         id=114 col=0 delta=11,0 bearing=3,34 size=17x23
+       grid UTF-32 [179f] [1780+17d2+178f+17b6] [0] [1793+17bb] [1796] [179b] [7c]
+       សក្តានុពល| Khmer MN px=36 offset=0 cells=6
+         id=144 col=0 delta=0,0 bearing=3,34 size=30x23
+         id=278 col=1 delta=0,0 bearing=3,34 size=27x23
+         id=503 col=1 delta=33,0 bearing=-28,10 size=14x15
+         id=132 col=3 delta=0,0 bearing=4,34 size=15x23
+         id=581 col=3 delta=22,0 bearing=-9,8 size=6x12
+         id=135 col=4 delta=0,0 bearing=2,34 size=17x23
+         id=140 col=5 delta=0,0 bearing=4,34 size=29x23
+       សក្តានុពល| JetBrains Mono px=36 offset=6 cells=1
+         id=1470 col=0 delta=0,0 bearing=9,41 size=4x34
+       grid UTF-32 [41] [1780+17d2+179a] [0] [42]
+       Aក្រB JetBrains Mono px=36 offset=0 cells=1
+         id=1 col=0 delta=0,0 bearing=2,38 size=18x27
+       Aក្រB Khmer MN px=36 offset=1 cells=2
+         id=251 col=0 delta=0,0 bearing=0,34 size=19x39
+         id=114 col=0 delta=11,0 bearing=3,34 size=17x23
+       Aក្រB JetBrains Mono px=36 offset=3 cells=1
+         id=26 col=0 delta=0,0 bearing=3,38 size=17x27
+       grid UTF-32 [178a+17c6] [178e+17be] [0] [179a]
+       ដំណើរ Khmer MN px=36 offset=0 cells=4
+         id=123 col=0 delta=0,0 bearing=4,36 size=15x25
+         id=584 col=0 delta=22,0 bearing=-15,46 size=10x10
+         id=364 col=0 delta=22,0 bearing=0,34 size=12x23
+         id=127 col=0 delta=34,0 bearing=4,34 size=37x23
+         id=403 col=0 delta=78,0 bearing=-18,46 size=17x10
+         id=139 col=3 delta=0,0 bearing=2,34 size=12x23
+       control=0 overlap=7
+       sangam=false disable=true
+       grid 22x48 baseline from bottom 11
+       grid UTF-32 [1781]
+       ខ Khmer MN px=36 offset=0 cells=1
+         id=115 col=0 delta=0,0 bearing=4,34 size=15x23
+       grid UTF-32 [1781+17d2+1789+17bb+17c6] [0]
+       ខ្ញុំ Khmer MN px=36 offset=0 cells=2
+         id=115 col=0 delta=0,0 bearing=4,34 size=15x23
+         id=234 col=0 delta=22,0 bearing=-18,8 size=15x9
+         id=428 col=0 delta=22,0 bearing=-9,-7 size=6x12
+         id=584 col=0 delta=22,0 bearing=-15,46 size=10x10
+       grid UTF-32 [1780+17d2+179a] [0]
+       ក្រ Khmer MN px=36 offset=0 cells=2
+         id=251 col=0 delta=0,0 bearing=0,34 size=19x39
+         id=114 col=0 delta=11,0 bearing=3,34 size=17x23
+       grid UTF-32 [179f] [1780+17d2+178f+17b6] [0] [1793+17bb] [1796] [179b] [7c]
+       សក្តានុពល| Khmer MN px=36 offset=0 cells=6
+         id=144 col=0 delta=0,0 bearing=3,34 size=30x23
+         id=278 col=1 delta=0,0 bearing=3,34 size=27x23
+         id=503 col=1 delta=33,0 bearing=-28,10 size=14x15
+         id=132 col=3 delta=0,0 bearing=4,34 size=15x23
+         id=581 col=3 delta=22,0 bearing=-9,8 size=6x12
+         id=135 col=4 delta=0,0 bearing=2,34 size=17x23
+         id=140 col=5 delta=0,0 bearing=4,34 size=29x23
+       សក្តានុពល| JetBrains Mono px=36 offset=6 cells=1
+         id=1470 col=0 delta=0,0 bearing=9,41 size=4x34
+       grid UTF-32 [41] [1780+17d2+179a] [0] [42]
+       Aក្រB JetBrains Mono px=36 offset=0 cells=1
+         id=1 col=0 delta=0,0 bearing=2,38 size=18x27
+       Aក្រB Khmer MN px=36 offset=1 cells=2
+         id=251 col=0 delta=0,0 bearing=0,34 size=19x39
+         id=114 col=0 delta=11,0 bearing=3,34 size=17x23
+       Aក្រB JetBrains Mono px=36 offset=3 cells=1
+         id=26 col=0 delta=0,0 bearing=3,38 size=17x27
+       grid UTF-32 [178a+17c6] [178e+17be] [0] [179a]
+       ដំណើរ Khmer MN px=36 offset=0 cells=4
+         id=123 col=0 delta=0,0 bearing=4,36 size=15x25
+         id=584 col=0 delta=22,0 bearing=-15,46 size=10x10
+         id=364 col=0 delta=22,0 bearing=0,34 size=12x23
+         id=127 col=0 delta=34,0 bearing=4,34 size=37x23
+         id=403 col=0 delta=78,0 bearing=-18,46 size=17x10
+         id=139 col=3 delta=0,0 bearing=2,34 size=12x23
+       control=0 overlap=7
+       sangam=true disable=false
+       grid 22x48 baseline from bottom 11
+       grid UTF-32 [1781]
+       ខ Khmer Sangam MN px=36 offset=0 cells=1
+         id=115 col=0 delta=0,0 bearing=3,35 size=16x25
+       grid UTF-32 [1781+17d2+1789+17bb+17c6] [0]
+       ខ្ញុំ Khmer Sangam MN px=36 offset=0 cells=2
+         id=115 col=0 delta=0,0 bearing=3,35 size=16x25
+         id=237 col=0 delta=22,0 bearing=-22,10 size=19x12
+         id=395 col=0 delta=22,0 bearing=-6,-3 size=3x10
+         id=184 col=0 delta=22,0 bearing=-15,45 size=9x9
+       grid UTF-32 [1780+17d2+179a] [0]
+       ក្រ Khmer Sangam MN px=36 offset=0 cells=2
+         id=254 col=0 delta=0,0 bearing=1,35 size=20x37
+         id=114 col=0 delta=15,0 bearing=1,35 size=19x24
+       grid UTF-32 [179f] [1780+17d2+178f+17b6] [0] [1793+17bb] [1796] [179b] [7c]
+       សក្តានុពល| Khmer Sangam MN px=36 offset=0 cells=6
+         id=145 col=0 delta=0,0 bearing=3,35 size=31x25
+         id=280 col=1 delta=0,0 bearing=1,35 size=30x24
+         id=503 col=1 delta=34,0 bearing=-30,10 size=13x12
+         id=133 col=3 delta=0,0 bearing=3,35 size=16x26
+         id=173 col=3 delta=22,0 bearing=-6,7 size=3x9
+         id=136 col=4 delta=0,0 bearing=1,35 size=18x24
+         id=141 col=5 delta=0,0 bearing=3,35 size=31x25
+       សក្តានុពល| JetBrains Mono px=36 offset=6 cells=1
+         id=1470 col=0 delta=0,0 bearing=9,41 size=4x34
+       grid UTF-32 [41] [1780+17d2+179a] [0] [42]
+       Aក្រB JetBrains Mono px=36 offset=0 cells=1
+         id=1 col=0 delta=0,0 bearing=2,38 size=18x27
+       Aក្រB Khmer Sangam MN px=36 offset=1 cells=2
+         id=254 col=0 delta=0,0 bearing=1,35 size=20x37
+         id=114 col=0 delta=15,0 bearing=1,35 size=19x24
+       Aក្រB JetBrains Mono px=36 offset=3 cells=1
+         id=26 col=0 delta=0,0 bearing=3,38 size=17x27
+       grid UTF-32 [178a+17c6] [178e+17be] [0] [179a]
+       ដំណើរ Khmer Sangam MN px=36 offset=0 cells=4
+         id=124 col=0 delta=0,0 bearing=3,36 size=16x25
+         id=184 col=0 delta=22,0 bearing=-15,45 size=9x9
+         id=364 col=0 delta=22,0 bearing=1,35 size=12x24
+         id=128 col=0 delta=36,0 bearing=3,35 size=41x24
+         id=369 col=0 delta=83,0 bearing=-19,45 size=17x9
+         id=140 col=3 delta=0,0 bearing=2,35 size=11x24
+       control=0 overlap=0
+       expected 0, found 7

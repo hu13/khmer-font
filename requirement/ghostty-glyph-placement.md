@@ -8,6 +8,10 @@
 
 Follow the [current M2d acceptance plan](build-plan.md#approved-rendering-target). Natural advances and measured line clearance define the visual goal. The earlier column-mapping and glyph-fitting experiments below supply controls. Keep the native integration opt-in until the live terminal preserves grid behavior and passes the visual checks.
 
+## Stock diagnosis
+
+The [Z7.2 trace and controls](../integrations/ghostty/evidence/z72/) on Ghostty 44d45fd8, macOS 27.2.1 at 18 pt and 2×, narrow the vertical failure to ink height and fallback scaling. The origins for ខ្ញុំ match CoreText after rounding. This fixture cannot demonstrate a need for cluster remapping. Keep horizontal guard tests separate and use the adjacent-row atlas test for the next vertical candidate under [#28](https://github.com/hu13/khmer-font/issues/28).
+
 ## Starting evidence
 
 The [initial trace](../integrations/ghostty/evidence/trace.txt) for `ក្រ` gives origins `[0, 0, 0]` with both mapping and forced fallback. On macOS, all four screenshot pairs from the subsequent [34-case KTE corpus](../benchmarks/results/phase-0.md#correctness) run were byte-identical at 56 × 14 cells, 18 pt and default spacing. The captures establish no visible gain. Only the three-scalar fixture was traced. We do not yet know which other runs reached Go, changed columns or hit a cache.
