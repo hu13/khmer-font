@@ -172,3 +172,33 @@ def interaction_spacing(folder, points, rows):
         check_edges(6, gaps, points)
         result.append(gaps)
     return result
+
+
+def occupied_ink(folder, rows):
+    """Measure painted masks independently of advance widths (sample 6)."""
+    from PIL import ImageChops
+    log = (folder / "run0-.log").read_text()
+    width, height = map(int, re.search(r"cell_px=(\d+) row_px=(\d+)", log).groups())
+    report = []
+    for i in range(4):
+        with Image.open(folder / f"run0-{i}.png") as shot:
+            image = shot.convert("RGB")
+        x = (image.width - 56 * width) // 2
+        y = (image.height - rows * height) // 2
+        def band(row):
+            top = y + row * height
+            return image.crop((x, top, x + 7 * width, top + height))
+        pair, word, bar, free = [band(row) for row in range(4)]
+        def mask(im):
+            return im.convert("L").point(lambda v: 255 if v > 100 else 0)
+        bar_mask = mask(bar)
+        bounds = [mask(im).getbbox() for im in (word, bar, free)]
+        if any(b is None for b in bounds):
+            raise ValueError("Missing ink control")
+        changed = ImageChops.difference(pair, bar)
+        changed.paste((0, 0, 0), mask=ImageChops.invert(bar_mask))
+        report.append(dict(word=bounds[0], bar=bounds[1], unpadded=bounds[2],
+                           shared_pixels=sum(ImageChops.multiply(mask(word), bar_mask).getdata()) // 255,
+                           bar_changed=changed.getbbox() is not None,
+                           composite_matches=ImageChops.difference(pair, ImageChops.lighter(word, bar)).getbbox() is None))
+    return report

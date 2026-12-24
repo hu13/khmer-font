@@ -1,5 +1,6 @@
 const std = @import("std");
 const layout = @import("layout.zig");
+const c = @import("khmer-c");
 const t = std.testing;
 
 const Fixtures = struct {
@@ -27,6 +28,12 @@ test "shared placement fixtures match the live Zig rules" {
     for (data.runs) |r| {
         errdefer std.debug.print("fixture {s}\n", .{r.name});
         try t.expectEqual(r.fits, layout.fitsRun(r.positions, r.advances, r.cell, r.cols));
+        var actual = [_]f64{-999} ** layout.max_glyphs;
+        const ok = layout.placeInto(r.positions, r.advances, r.indices, r.points, r.cell, r.cols, @enumFromInt(r.side), true, &actual);
+        try t.expectEqual(r.expected != null, ok);
+        if (r.expected) |e| {
+            try t.expectEqualSlices(f64, e, actual[0..e.len]);
+        } else for (actual) |x| try t.expectEqual(@as(f64, -999), x);
         const origin = layout.phraseOrigin(r.positions, r.advances, r.indices, r.points, r.cell, r.cols, @enumFromInt(r.side));
         if (r.expected) |expected| {
             try t.expect(origin != null);
@@ -38,15 +45,26 @@ test "shared placement fixtures match the live Zig rules" {
     }
     for (data.rows) |r| {
         const pad = layout.rowPadding(r.height, r.baseline, r.ascent, r.descent, r.em);
+        const shared = layout.sharedRows(r.height, r.baseline, r.ascent, r.descent, r.em);
+        try t.expectEqual(pad == null, shared == null);
         if (r.expected) |e| {
+            try t.expectEqual(e, [2]u32{ shared.?.top, shared.?.bottom });
             try t.expect(pad != null);
             try t.expectEqual(e, [2]u32{ pad.?.top, pad.?.bottom });
         } else try t.expect(pad == null);
     }
     for (data.padding) |p| {
+        const cursor: ?u16 = if (p.cursor) |x| @intCast(x) else null;
+        const native = c.khmer_available_padding_v1(p.start, p.end, p.side, if (cursor) |*x| x else null, if (p.selection) |*s| s else null);
+        try t.expectEqual(p.expected, native);
         try t.expectEqual(p.expected, @intFromEnum(layout.availablePadding(p.start, p.end, @enumFromInt(p.side), p.cursor, p.selection)));
     }
     for (data.anchors) |a| {
+        var spans: [layout.Run.limit]c.khmer_cluster_t = undefined;
+        var n: usize = 0;
+        try t.expectEqual(c.KHMER_OK, c.khmer_sources_v1(a.text.ptr, a.text.len, a.offsets.ptr, a.offsets.len, &spans, spans.len, &n));
+        try t.expectEqual(a.expected.len, n);
+        for (a.expected, spans[0..n]) |col, span| try t.expectEqual(col, span.cell_start);
         var run: layout.Run = .{};
         var iter = (try std.unicode.Utf8View.init(a.text)).iterator();
         while (iter.nextCodepoint()) |cp| try t.expect(run.append(cp, a.offsets[run.count]));

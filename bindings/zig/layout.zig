@@ -296,3 +296,27 @@ test "sample 34 numeric fields do not borrow adjacent whitespace" {
     const indices = [_]usize{ 0, 1, 2 };
     try std.testing.expect(phraseOrigin(&positions, &advances, &indices, &points, 22, 3, .before) == null);
 }
+
+pub const max_glyphs = 512;
+
+/// M2e candidate. Convert one bounded CoreText run on a shape-cache miss.
+/// The caller supplies scalar indices (Khmer and spaces are all BMP).
+pub noinline fn placeInto(positions: anytype, advances: anytype, indices: anytype, points: anytype, cell: f64, columns: u16, side: Padding, automatic: bool, out: []f64) bool {
+    if (positions.len == 0 or positions.len != advances.len or positions.len != indices.len or positions.len > max_glyphs or positions.len > out.len or points.len > Run.limit) return false;
+    var scalars: [Run.limit]c.khmer_scalar_t = undefined;
+    var glyphs: [max_glyphs]c.khmer_glyph_t = undefined;
+    for (points, 0..) |p, i| scalars[i] = .{ .codepoint = p.codepoint, .cluster = p.cluster };
+    for (positions, advances, indices, 0..) |p, a, idx, i| {
+        if (idx < 0 or idx >= points.len) return false;
+        glyphs[i] = .{ .x = p.x, .advance = a.width, .source = @intCast(idx) };
+    }
+    var n: usize = 0;
+    const rc = c.khmer_place_v1(&scalars, points.len, &glyphs, positions.len, cell, columns, @intFromEnum(side), @intFromBool(automatic), out.ptr, out.len, &n);
+    return rc == c.KHMER_OK and n == positions.len;
+}
+
+pub fn sharedRows(height: u32, baseline: u32, ascent: f64, descent: f64, em: f64) ?c.khmer_padding_t {
+    var result: c.khmer_padding_t = undefined;
+    if (c.khmer_row_metrics_v1(height, baseline, ascent, descent, em, &result) != c.KHMER_OK) return null;
+    return result;
+}

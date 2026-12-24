@@ -10,6 +10,10 @@ fn now() i64 {
 }
 
 pub fn main() void {
+    run(false);
+}
+
+pub fn run(comptime shared: bool) void {
     const count = 62;
     var positions: [count]struct { x: f64 } = undefined;
     var advances: [count]struct { width: f64 } = undefined;
@@ -43,14 +47,30 @@ pub fn main() void {
         points[44].codepoint = if (case.spaces > 1) ' ' else 'ក';
         if (layout.phraseOrigin(&positions, &advances, &indices, &points, 22, case.columns, case.padding) != case.expected)
             @panic("unexpected placement");
+        var out: [count]f64 = undefined;
+        if (shared) {
+            const ok = layout.placeInto(&positions, &advances, &indices, &points, 22, case.columns, case.padding, true, &out);
+            if (ok != (case.expected != null) or (ok and out[0] != case.expected.?)) @panic("unexpected native placement");
+        }
         std.debug.print("{s} ns/run", .{case.label});
         for (0..5) |_| {
             const start = now();
             for (0..iterations) |_| {
                 std.mem.doNotOptimizeAway(&positions);
                 std.mem.doNotOptimizeAway(&points);
-                const origin = layout.phraseOrigin(&positions, &advances, &indices, &points, 22, case.columns, case.padding);
-                std.mem.doNotOptimizeAway(origin);
+                if (shared) {
+                    const ok = layout.placeInto(&positions, &advances, &indices, &points, 22, case.columns, case.padding, true, &out);
+                    std.mem.doNotOptimizeAway(ok);
+                    std.mem.doNotOptimizeAway(&out);
+                } else {
+                    const origin = layout.phraseOrigin(&positions, &advances, &indices, &points, 22, case.columns, case.padding);
+                    if (origin) |shift| {
+                        var pen: layout.PhrasePen = .{ .shift = shift };
+                        for (positions, advances, indices, 0..) |p, a, k, i| out[i] = pen.step(p.x, a.width, points[k].codepoint == ' ', 22);
+                        std.mem.doNotOptimizeAway(&out);
+                    }
+                    std.mem.doNotOptimizeAway(origin);
+                }
             }
             std.debug.print(" {d}", .{@divTrunc(now() - start, iterations)});
         }

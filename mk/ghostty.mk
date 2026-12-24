@@ -42,3 +42,8 @@ ghostty-rows: require-apps require-corpus ## Check automatic row metrics and rep
 ghostty-interaction ghostty-horizontal: require-apps require-corpus ## Check cursor stability or all four requested styles at POINTS
 	@mkdir -p "$$(dirname "$(CAPTURES)")"
 	$(PYTHON) -B $(GHOSTTY)/corpus.py --auto --repeats "$(REPEATS)" --points "$(POINTS)" $(if $(filter ghostty-interaction,$@),--interaction,--matrix) "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"
+
+.PHONY: ghostty-ink
+ghostty-ink: require-apps require-corpus ## Measure sample 6 and its painted neighbour
+	@mkdir -p "$$(dirname "$(CAPTURES)")"
+	$(PYTHON) -B $(GHOSTTY)/corpus.py --auto --ink --repeats "$(REPEATS)" --points "$(POINTS)" "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"

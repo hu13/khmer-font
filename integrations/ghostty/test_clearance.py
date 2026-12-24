@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from clearance import check_edges, clearance, sample1_spaces, sample6_gaps, sample14_spaces
+from clearance import check_edges, clearance, occupied_ink, sample1_spaces, sample6_gaps, sample14_spaces
 
 
 class ClearanceTest(unittest.TestCase):
@@ -19,6 +19,21 @@ class ClearanceTest(unittest.TestCase):
             self.frame.paste(255, (30, y * 12 + 2, 48, y * 12 + 9))
         for page in range(4):
             self.frame.save(self.folder / f"run0-{page}.png")
+
+    def test_occupied_neighbour(self):
+        # A two-pixel vertical stroke at x=38 follows a six-cell word.
+        # The word control deliberately reaches into the bar in the second run.
+        for end in (36, 39):
+            frame = Image.new("RGB", (336, 144), (32, 32, 32))
+            for row in (0, 2):
+                frame.paste("cyan", (38, 12 * row + 2, 40, 12 * row + 10))
+            for row in (0, 1, 3):
+                frame.paste("white", (1, 12 * row + 4, end, 12 * row + 8))
+            for page in range(4):
+                frame.save(self.folder / f"run0-{page}.png")
+            for result in occupied_ink(self.folder, 12):
+                self.assertEqual(result["shared_pixels"], 4 if end == 39 else 0)
+                self.assertEqual(result["bar_changed"], end == 39)
 
     def test_short_phrase(self):
         images = Path(__file__).parent / "evidence"

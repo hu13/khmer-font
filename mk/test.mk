@@ -35,3 +35,10 @@ fuzz: ## Fuzz the layout API for FUZZTIME (default 30s)
 
 corpus: require-corpus ## Check segmentation against KTE_CORPUS
 	KTE_CORPUS="$$(cd "$$(dirname "$(KTE_CORPUS)")" && pwd)/$$(basename "$(KTE_CORPUS)")" $(GO) test -v -count=1 ./tools/kte-compare
+
+.PHONY: bench-native
+bench-native: ## Compare complete Zig placement with batched C/Go placement
+	@mkdir -p bin/placement
+	CGO_ENABLED=1 $(GO) build -buildmode=c-archive -o bin/placement/libkhmer.a ./ffi/go
+	zig translate-c -lc include/khmer.h >bin/placement/khmer_c.zig
+	zig run -O ReleaseFast -lc bin/placement/libkhmer.a --dep khmer-c -Mroot=bindings/zig/native_bench.zig -Mkhmer-c=bin/placement/khmer_c.zig

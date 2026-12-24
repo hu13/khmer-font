@@ -56,6 +56,13 @@ def show(source, prefix):
             if page:
                 text = ""
             text += f"\033[{(9, 1, 2, 9)[page]};35H"
+        if os.environ.get("KTE_INK") == "1":
+            # A real space before a distant sentinel keeps the word in the
+            # occupied-neighbour fallback. Compare its painted ink with a bar.
+            word = rows[5]["text"]
+            bar = ("|", "\033[36m|\033[0m", "\033[1m|\033[0m", "\033[3m|\033[0m")[page]
+            lines = [word + bar, word + "  X", "      " + bar, word, "ក្រ"]
+            text = "\033[?25l\033[2J\033[H" + "\r\n".join(lines) + "\033[9;35H"
         os.write(1, text.encode())
         ready = Path(f"{prefix}{page}.ready")
         ready.touch()
@@ -118,7 +125,7 @@ dlg.querySelector('button').onclick=()=>dlg.close();
 
 
 
-def capture(base, patched, source, out, natural=False, extra_height=0, *, repeats=0, points=18, style="regular", auto=False, family=None, interaction=False, matrix=False):
+def capture(base, patched, source, out, natural=False, extra_height=0, *, repeats=0, points=18, style="regular", auto=False, family=None, interaction=False, matrix=False, ink=False):
     if repeats:
         from PIL import Image, ImageChops
     out.mkdir()
@@ -142,6 +149,7 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
         if natural and mode == "embedded":
             env["KHMER_NATURAL"] = "1"
         env["KTE_LIVE_STYLE"] = style
+        env["KTE_INK"] = "1" if ink else "0"
         env["KTE_MATRIX"] = "1" if matrix else "0"
         env["KTE_INTERACTION"] = "1" if interaction else "0"
         if auto:
@@ -229,6 +237,12 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
                     differences.append((run, page, boxes))
         if differences:
             raise RuntimeError(f"Decoded pixel changes {differences}")
+        if ink:
+            from clearance import occupied_ink
+            report = occupied_ink(out, grid_rows)
+            (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
+            print(report)
+            return
         if matrix:
             from clearance import horizontal_matrix
             report = horizontal_matrix(out, points, grid_rows)
@@ -300,13 +314,14 @@ if __name__ == "__main__":
         parser.add_argument("--family", choices=("Khmer MN", "Khmer Sangam MN"))
         probes = parser.add_mutually_exclusive_group()
         probes.add_argument("--interaction", action="store_true")
+        probes.add_argument("--ink", action="store_true")
         probes.add_argument("--matrix", action="store_true")
         args = parser.parse_args()
-        if (args.interaction or args.matrix) and not (args.auto and args.repeats):
+        if (args.interaction or args.matrix or args.ink) and not (args.auto and args.repeats):
             parser.error("live probes require --auto and --repeats")
         if (args.auto or args.family or args.points != 18 or args.style != "regular") and not args.repeats:
             parser.error("live metrics and styles require --repeats")
         if args.auto and args.extra_height:
             parser.error("automatic rows require unmodified height")
         capture(*(p.resolve() for p in args.paths), natural=args.natural or bool(args.repeats), extra_height=args.extra_height,
-                repeats=args.repeats, interaction=args.interaction, matrix=args.matrix, auto=args.auto, family=args.family, points=args.points, style=args.style)
+                repeats=args.repeats, interaction=args.interaction, matrix=args.matrix, ink=args.ink, auto=args.auto, family=args.family, points=args.points, style=args.style)

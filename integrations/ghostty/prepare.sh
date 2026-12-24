@@ -18,3 +18,6 @@ CGO_ENABLED=1 go build -buildmode=c-archive -o "$host/khmer-poc/libkhmer.a" ./ff
 cp include/khmer.h "$host/khmer-poc/"
 cp bindings/zig/layout.zig "$host/src/font/shaper/khmer_layout.zig"
 git -C "$host" apply "$patch"
+if [ "${KHMER_SHARED:-0}" = 1 ]; then
+    git -C "$host" apply "$PWD/integrations/ghostty/shared.patch"
+fi

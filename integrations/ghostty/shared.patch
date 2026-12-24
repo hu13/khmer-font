@@ -1,0 +1,50 @@
+--- a/src/font/SharedGrid.zig
++++ b/src/font/SharedGrid.zig
+@@ -809,7 +809,7 @@
+         em = @max(em, face.font.getSize());
+     }
+     const m = &self.metrics;
+-    const pad = @import("shaper/khmer_layout.zig").rowPadding(m.cell_height, m.cell_baseline, above, below, em) orelse return;
++    const pad = @import("shaper/khmer_layout.zig").sharedRows(m.cell_height, m.cell_baseline, above, below, em) orelse return;
+     m.cell_height += pad.top + pad.bottom;
+     m.cell_baseline += pad.bottom;
+     m.face_y += @floatFromInt(pad.bottom);
+--- a/src/font/shaper/coretext.zig
++++ b/src/font/shaper/coretext.zig
+@@ -429,14 +429,9 @@
+             // compatible Khmer run. Never borrow the following cell.
+             const cell_px: f64 = @floatFromInt(run.grid.metrics.cell_width);
+             const layout = @import("khmer_layout.zig");
+-            var phrase_pen: layout.PhrasePen = .{};
+-            const origin: ?f64 = if (!run.khmer_natural or runs.getCount() != 1 or status.right_to_left)
+-                null
+-            else if (global.khmer.auto_rows)
+-                layout.phraseOrigin(positions, advances, indices, state.codepoints.items, cell_px, run.cells, run.khmer_padding)
+-            else if (layout.fitsRun(positions, advances, cell_px, run.cells)) 0 else null;
+-            const natural = origin != null;
+-            phrase_pen.shift = origin orelse 0;
++            var origins: [layout.max_glyphs]f64 = undefined;
++            const natural = run.khmer_natural and runs.getCount() == 1 and !status.right_to_left and
++                layout.placeInto(positions, advances, indices, state.codepoints.items, cell_px, run.cells, run.khmer_padding, global.khmer.auto_rows, &origins);
+             if (run.khmer_natural and global.khmer.trace and state.codepoints.items.len == 3 and
+                 state.codepoints.items[0].codepoint == 0x1780 and state.codepoints.items[1].codepoint == 0x17d2 and state.codepoints.items[2].codepoint == 0x179a)
+                 std.log.info("khmer-poc: natural={} cell_px={d} row_px={d}", .{ natural, cell_px, run.grid.metrics.cell_height });
+@@ -446,7 +441,8 @@
+                 advances,
+                 positions,
+                 indices,
+-            ) |glyph, advance, position, index| {
++                0..,
++            ) |glyph, advance, position, index, glyph_i| {
+                 // Our cluster is also our cell X position. If the cluster changes
+                 // then we need to reset our current cell offsets.
+                 const cluster = state.codepoints.items[index].cluster;
+@@ -516,7 +512,7 @@
+                 //try self.debugPositions(alloc, run_offset, run_offset_y, cell_offset, cell_offset_y, position, index);
+
+                 const anchor = if (natural) @as(f64, @floatFromInt(cell_offset.cluster)) * cell_px else cell_offset.x;
+-                const pen_x = if (natural and global.khmer.auto_rows) phrase_pen.step(position.x, advance.width, state.codepoints.items[index].codepoint == ' ', cell_px) else position.x;
++                const pen_x = if (natural) origins[glyph_i] else position.x;
+                 const x_offset = pen_x - anchor;
+
+                 self.cell_buf.appendAssumeCapacity(.{

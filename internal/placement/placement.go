@@ -10,6 +10,7 @@ import (
 )
 
 const MaxScalars = 256
+const MaxGlyphs = 512
 
 type Scalar struct{ Codepoint, Cluster uint32 }
 type Glyph struct {
@@ -20,7 +21,24 @@ type Glyph struct {
 // MapInto preserves source offsets. False leaves dst untouched and requests
 // native fallback. Each scalar needs one slot, excluding the final column.
 func MapInto(text []byte, offsets []uint32, dst []Scalar) bool {
-	if len(offsets) < 2 || len(offsets) > MaxScalars+1 || len(dst) < len(offsets)-1 {
+	if len(dst) < len(offsets)-1 {
+		return false
+	}
+	return mapSources(text, offsets, dst, nil)
+}
+
+// SourcesInto stores one logical range per original scalar. A glyph's Source
+// indexes this table directly. Keep the table with the unmodified host map.
+// Shared clusters repeat their full span, even for zero-advance marks.
+func SourcesInto(text []byte, offsets []uint32, dst []engine.Cluster) bool {
+	if len(dst) < len(offsets)-1 {
+		return false
+	}
+	return mapSources(text, offsets, nil, dst)
+}
+
+func mapSources(text []byte, offsets []uint32, points []Scalar, sources []engine.Cluster) bool {
+	if len(offsets) < 2 || len(offsets) > MaxScalars+1 {
 		return false
 	}
 	var spans [MaxScalars]engine.Cluster
@@ -30,17 +48,53 @@ func MapInto(text []byte, offsets []uint32, dst []Scalar) bool {
 	}
 	for i, pos, j := 0, 0, 0; pos < len(text); i++ {
 		cp, size := utf8.DecodeRune(text[pos:])
-		col := offsets[i]
+		span := engine.Cluster{ByteStart: uint32(pos), ByteEnd: uint32(pos + size), CellStart: offsets[i], CellEnd: offsets[i+1]}
 		for j < n && spans[j].ByteEnd <= uint32(pos) {
 			j++
 		}
-		if j < n && spans[j].ByteStart <= uint32(pos) && spans[j].CellEnd > spans[j].CellStart {
-			col = spans[j].CellStart
+		if j < n && spans[j].ByteStart <= uint32(pos) {
+			span = spans[j]
 		}
-		dst[i] = Scalar{uint32(cp), col}
+		if points != nil {
+			points[i] = Scalar{uint32(cp), span.CellStart}
+		}
+		if sources != nil {
+			sources[i] = span
+		}
 		pos += size
 	}
 	return true
+}
+
+// GlyphsAt returns all matching glyph indices in draw order, including
+// noncontiguous matches. A negative count signals invalid input. If the
+// returned count exceeds len(dst), retry with that capacity. No partial writes.
+func GlyphsAt(sources []engine.Cluster, glyphs []Glyph, cell uint32, dst []uint32) int {
+	if len(sources) > MaxScalars || len(glyphs) > MaxGlyphs {
+		return -1
+	}
+	count := 0
+	for _, g := range glyphs {
+		if g.Source >= uint32(len(sources)) {
+			return -1
+		}
+		s := sources[g.Source]
+		if cell >= s.CellStart && cell < s.CellEnd {
+			count++
+		}
+	}
+	if count == 0 || count > len(dst) {
+		return count
+	}
+	j := 0
+	for i, g := range glyphs {
+		s := sources[g.Source]
+		if cell >= s.CellStart && cell < s.CellEnd {
+			dst[j] = uint32(i)
+			j++
+		}
+	}
+	return count
 }
 
 type Padding uint8
@@ -66,7 +120,7 @@ func AvailablePadding(start, end uint16, side Padding, cursor *uint16, selection
 	if cursor != nil && int(*cursor) >= left && int(*cursor) < right {
 		return None
 	}
-	if selection != nil && int(selection[0]) < right && int(selection[1]) >= left {
+	if selection != nil && (selection[0] > selection[1] || (int(selection[0]) < right && int(selection[1]) >= left)) {
 		return None
 	}
 	return side
