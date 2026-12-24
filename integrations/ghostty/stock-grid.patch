@@ -1,0 +1,139 @@
+--- a/src/font/Collection.zig
++++ b/src/font/Collection.zig
+@@ -1522,3 +1522,23 @@
+         wideMetrics.icWidth(),
+     );
+ }
++
++
++pub fn addKhmerCopy(self: *Collection, alloc: Allocator, source: Index, scale: f64) !Index {
++    const list = self.faces.getPtr(source.style);
++    const idx = list.count();
++    if (idx >= Index.Special.start - 1) return error.CollectionFull;
++    const original = try self.getFace(source);
++    var size = original.size;
++    size.points *= @floatCast(scale);
++    var copy = try Face.initFontCopy(original.font, .{ .size = size });
++    errdefer copy.deinit();
++    if (original.synthetic_bold) |weight| copy.synthetic_bold = weight * scale;
++    const factor = size.points / self.load_options.?.size.points;
++    try list.append(alloc, .{ .entry = .{
++        .face = .{ .loaded = copy },
++        .fallback = true,
++        .scale_factor = .{ .scale = factor },
++    } });
++    return .{ .style = source.style, .idx = @intCast(idx) };
++}
+--- a/src/font/SharedGrid.zig
++++ b/src/font/SharedGrid.zig
+@@ -68,6 +68,8 @@
+ /// The currently active grid metrics dictating the layout of the grid.
+ /// This is calculated based on the resolver and current fonts.
+ metrics: Metrics,
++khmer_faces: @import("shaper/khmer_ink.zig").Faces = .{},
++khmer_shift: i16 = 0,
+
+ /// The RwLock used to protect the shared grid. Callers are expected to use
+ /// this directly if they need to i.e. access the atlas directly. Because
+@@ -127,6 +129,7 @@
+     // Initialize our metrics.
+     try tw.check(.reload_metrics);
+     try result.reloadMetrics();
++    // Khmer stock grid. Preserve host metrics for every script.
+     if (comptime @import("builtin").os.tag == .macos and @hasField(Face, "font")) {
+         const flags = @import("../global.zig").khmer;
+         if (flags.enabled and flags.natural and flags.auto_rows and !flags.mapping_only)
+@@ -792,7 +795,8 @@
+     defer sample.release();
+     var above: f64 = 0;
+     var below: f64 = 0;
+-    var em: f64 = 0;
++    var sources: [4]Collection.Index = undefined;
++    var count: usize = 0;
+     for ([_]font.Style{ .regular, .bold, .italic, .bold_italic }) |style| {
+         const idx = self.resolver.getIndex(alloc, 0x1780, style, null) orelse return;
+         if (idx.special() != null) return;
+@@ -806,17 +810,22 @@
+         const box = line.getBoundsWithOptions(.{ .glyph_path_bounds = true });
+         above = @max(above, box.origin.y + box.size.height);
+         below = @max(below, -box.origin.y);
+-        em = @max(em, face.font.getSize());
++        for (sources[0..count]) |source| {
++            if (source.int() == idx.int()) break;
++        } else {
++            sources[count] = idx;
++            count += 1;
++        }
+     }
+     const m = &self.metrics;
+-    const pad = @import("shaper/khmer_layout.zig").sharedRows(m.cell_height, m.cell_baseline, above, below, em) orelse return;
+-    m.cell_height += pad.top + pad.bottom;
+-    m.cell_baseline += pad.bottom;
+-    m.face_y += @floatFromInt(pad.bottom);
+-    m.underline_position +|= pad.top;
+-    m.strikethrough_position +|= pad.top;
+-    m.overline_position +|= @intCast(pad.top);
+-    self.resolver.collection.metrics = m.*;
+-    self.resolver.sprite = .{ .metrics = m.* };
+-    if (trace) std.log.info("khmer-poc: auto_rows=true height={d} baseline={d} above={d} below={d} em={d}", .{ m.cell_height, m.cell_baseline, above, below, em });
+-}
++    const fit = @import("shaper/khmer_ink.zig").GridFit.init(m.cell_height, m.cell_baseline, above, below) orelse return;
++    var copies: @import("shaper/khmer_ink.zig").Faces = .{};
++    for (sources[0..count], 0..) |source, i| {
++        const fitted = if (fit.scale == 1) source else try self.resolver.collection.addKhmerCopy(alloc, source, fit.scale);
++        copies.entries[i] = .{ .source = source.int(), .fitted = fitted.int() };
++    }
++    copies.count = count;
++    self.khmer_faces = copies;
++    self.khmer_shift = fit.shift;
++    if (trace) std.log.info("khmer-poc: stock height={d} scale={d} shift={d}", .{ m.cell_height, fit.scale, fit.shift });
++}
+--- a/src/font/shaper/coretext.zig
++++ b/src/font/shaper/coretext.zig
+@@ -519,7 +519,7 @@
+                 self.cell_buf.appendAssumeCapacity(.{
+                     .x = @intCast(cell_offset.cluster),
+                     .x_offset = @intFromFloat(@round(x_offset)),
+-                    .y_offset = @intFromFloat(@round(position.y)),
++                    .y_offset = @intFromFloat(@round(position.y) + @as(f64, @floatFromInt(run.khmer_shift))),
+                     .glyph_index = glyph,
+                 });
+
+--- a/src/font/shaper/run.zig
++++ b/src/font/shaper/run.zig
+@@ -27,6 +27,7 @@
+     hash: u64,
+     khmer_fit: bool = false,
+     khmer_natural: bool = false,
++    khmer_shift: i16 = 0,
+     khmer_padding: khmer_layout.Padding = .none,
+
+     /// The offset in the row where this run started. This is added to the
+@@ -383,7 +384,18 @@
+                 .none;
+             break :padding khmer_layout.availablePadding(self.i, j, side, self.opts.cursor_x, self.opts.selection);
+         };
+-        if (natural) autoHash(&hasher, @as(u32, 0x4b484d52) + @backingInt(padding));
++        var shift: i16 = 0;
++        if (natural) {
++            autoHash(&hasher, @as(u32, 0x4b484d52) + @backingInt(padding));
++            if (global.khmer.auto_rows) {
++                if (self.opts.grid.khmer_faces.lookup(current_font.int())) |index| {
++                    current_font = @bitCast(index);
++                    shift = self.opts.grid.khmer_shift;
++                    autoHash(&hasher, current_font);
++                    autoHash(&hasher, shift);
++                }
++            }
++        }
+
+         // Move our cursor. Must defer since we use self.i below.
+         defer self.i = j;
+@@ -392,6 +404,7 @@
+             .hash = hasher.final(),
+             .khmer_fit = active and !global.khmer.natural,
+             .khmer_natural = natural,
++            .khmer_shift = shift,
+             .khmer_padding = padding,
+             .offset = @intCast(self.i),
+             .cells = @intCast(j - self.i),

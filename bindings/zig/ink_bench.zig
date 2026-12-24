@@ -9,6 +9,33 @@ fn now() i64 {
 }
 
 pub fn main() void {
+    var faces: ink.Faces = .{};
+    for (&faces.entries, 0..) |*entry, i| entry.* = .{ .source = @intCast(i), .fitted = @intCast(i + 10) };
+    faces.count = 4;
+    for ([_]u16{ 0, 3, 4 }) |idx| {
+        std.debug.print("four faces lookup {d} ps/run", .{idx});
+        for (0..5) |_| {
+            const start = now();
+            for (0..100000) |_| {
+                std.mem.doNotOptimizeAway(&faces);
+                std.mem.doNotOptimizeAway(faces.lookup(idx));
+            }
+            std.debug.print(" {d}", .{@divTrunc(now() - start, 100)});
+        }
+        std.debug.print("\n", .{});
+    }
+    std.debug.print("stock grid size and baseline ps/grid", .{});
+    for (0..5) |_| {
+        const start = now();
+        for (0..100000) |i| {
+            const height: u32 = @intCast(32 + i % 20);
+            const fit = ink.GridFit.init(height, 10, 33.5, 17.25).?;
+            std.mem.doNotOptimizeAway(fit.scale);
+            std.mem.doNotOptimizeAway(fit.shift);
+        }
+        std.debug.print(" {d}", .{@divTrunc(now() - start, 100)});
+    }
+    std.debug.print("\n", .{});
     const Quad = struct { grid_pos: [2]u16, bearings: [2]i16, glyph_size: [2]u32, fit_x: u8 = 255, bools: struct { khmer_scaled: bool = false } = .{}, atlas: enum { grayscale, color } = .grayscale };
     const Cell = struct {
         cp: u21,

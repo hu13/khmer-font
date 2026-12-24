@@ -13,6 +13,7 @@ The first integration milestone is a [running Ghostty proof of concept](build-pl
 | [Go core build architecture](go-core-build-architecture.md) | Go package extraction, native archive, host adapters and benchmark criteria |
 | [Seamless integration](seamless-integration-architecture.md) | Cargo, Zig and CMake packages, offline builds and consumer acceptance tests |
 | [Ghostty glyph placement](ghostty-glyph-placement.md) | M2d diagnosis, comparison with CLI font fitting and live regression tests |
+| [Ghostty contribution plan](ghostty-contribution-plan.md) | Stock reproduction, native Zig candidate, upstream review and acceptance evidence |
 | [Build plan](build-plan.md) | Implementation sequence, integration points and validation |
 
 Track [milestones and verification](build-plan.md#milestones-and-verification) and follow the [test schedule](build-plan.md#how-often-to-test) throughout implementation.

@@ -60,7 +60,7 @@ def check_presentation(app, background):
             raise ValueError("Ghostty build does not match requested presentation mode")
 
 
-def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None, match_height=False):
+def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None, match_height=False, balanced=False):
     selection = case == "selection"
     env = dict(os.environ, GHOSTTY_LOG="stderr")
     for key in list(env):
@@ -92,6 +92,8 @@ def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None,
             *(["--adjust-cell-height=15"] if match_height and mode != "shared" else []),
             "--window-height=" + ("9" if selection else "40"),
             "-e", "/usr/bin/python3", str(script), "fixture", case, str(dimensions)]
+    if balanced:
+        args.insert(2, "--config-file=" + str(Path(__file__).resolve().parent / "playground/balanced.conf"))
     with prefix.with_suffix(".log").open("wb") as log:
         helper = (out.parent if case == "redraw" else out) / "window"
         check_presentation(app, background)

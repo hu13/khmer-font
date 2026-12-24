@@ -1,0 +1,65 @@
+{
+  "stock-ascii": [
+    [
+      720,
+      1600
+    ],
+    "e2dc72c96c569295ae28490e98a0539c608a7cac6d3fe1d2c024634ebdf7ed28"
+  ],
+  "stock-mixed": [
+    [
+      720,
+      1600
+    ],
+    "a1adb9ae1519dfb8ce31c7967ce40c5458b82ec05281f6b1a8e79b1bc425d95d"
+  ],
+  "stock-return": [
+    [
+      720,
+      1600
+    ],
+    "e2dc72c96c569295ae28490e98a0539c608a7cac6d3fe1d2c024634ebdf7ed28"
+  ],
+  "disabled-ascii": [
+    [
+      720,
+      1600
+    ],
+    "e2dc72c96c569295ae28490e98a0539c608a7cac6d3fe1d2c024634ebdf7ed28"
+  ],
+  "disabled-mixed": [
+    [
+      720,
+      1600
+    ],
+    "a1adb9ae1519dfb8ce31c7967ce40c5458b82ec05281f6b1a8e79b1bc425d95d"
+  ],
+  "disabled-return": [
+    [
+      720,
+      1600
+    ],
+    "e2dc72c96c569295ae28490e98a0539c608a7cac6d3fe1d2c024634ebdf7ed28"
+  ],
+  "shared-ascii": [
+    [
+      720,
+      1600
+    ],
+    "e2dc72c96c569295ae28490e98a0539c608a7cac6d3fe1d2c024634ebdf7ed28"
+  ],
+  "shared-mixed": [
+    [
+      720,
+      1600
+    ],
+    "6cd6513f7493da2021c8417fc5bb74c28d2ff84ba05910bef53673a73565c342"
+  ],
+  "shared-return": [
+    [
+      720,
+      1600
+    ],
+    "e2dc72c96c569295ae28490e98a0539c608a7cac6d3fe1d2c024634ebdf7ed28"
+  ]
+}

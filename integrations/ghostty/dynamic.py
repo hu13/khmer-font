@@ -71,7 +71,13 @@ def fixture(path):
     time.sleep(.25)
 
 
-def run(root, out, trials):
+def check_balanced_frame(size, width):
+    # Pinned macOS 8 pt, 2x fixture. A missing config yields 840 px instead.
+    if tuple(size) != (width * 10, 1000):
+        raise ValueError(f"unexpected Balanced frame dimensions {size}")
+
+
+def run(root, out, trials, *, balanced=False):
     if trials < 1:
         raise ValueError("expected at least one trial")
     out.mkdir()
@@ -89,11 +95,13 @@ def run(root, out, trials):
         (folder / "window").symlink_to(out / "window")
         for mode, app in modes:
             logs, size = measure.launch(app, mode, "dynamic", folder, background=True,
-                                        dynamic=(width, trials, CASES))
+                                        dynamic=(width, trials, CASES), balanced=balanced)
             if size != [width, 40] or logs.count("M2E_GRID") != int(mode == "shared"):
                 raise ValueError((mode, size))
             for text in TEXT:
                 ref = visual.pixels(folder / f"{mode}-{text}-initial.png")
+                if balanced:
+                    check_balanced_frame(ref[0], width)
                 for op in OPS:
                     if visual.pixels(folder / f"{mode}-{text}-{op}.png") != ref:
                         raise ValueError((mode, width, text, op, "changed pixels"))
@@ -105,4 +113,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "fixture":
         fixture(Path(sys.argv[3]))
     else:
-        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), int(sys.argv[3]))
+        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), int(sys.argv[3]), balanced="--balanced" in sys.argv[4:])

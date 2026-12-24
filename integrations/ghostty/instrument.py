@@ -46,6 +46,19 @@ if (host / "khmer-poc").exists():
         edit(path, call, f'@import("../../m2e.zig").{field} += 1;\n    ' + call)
     edit(path, 'if (c.khmer_row_metrics_v1',r'''std.debug.print("M2E_GRID\n", .{});
     if (c.khmer_row_metrics_v1''')
+elif (host / "src/font/shaper/khmer_layout.zig").exists():
+    # For Zig, count equivalent algorithm invocations, never FFI calls.
+    path = "src/font/shaper/khmer_layout.zig"
+    edit(path, "const groups = try run.map(end);", '@import("../../m2e.zig").maps += 1;\n            const groups = try run.map(end);')
+    edit(path, "    if (!automatic) {", '    @import("../../m2e.zig").places += 1;\n    if (!automatic) {')
+    grid = "src/font/SharedGrid.zig"
+    marker = "    // Khmer stock grid."
+    if marker in (host / grid).read_text():
+        edit(grid, marker, r'''    if (@import("../global.zig").khmer.enabled) std.debug.print("M2E_GRID\n", .{});
+    // Khmer stock grid.''')
+    else:
+        edit(path, "    const margin = ", '    std.debug.print("M2E_GRID\\n", .{});\n    const margin = ')
+if (host / "src/font/shaper/khmer_layout.zig").exists():
     edit("src/font/shaper/coretext.zig","            // On a shape-cache miss,",'''            if (run.khmer_natural) @import("../../m2e.zig").misses += 1;
             // On a shape-cache miss,''')
 

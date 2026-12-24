@@ -1,7 +1,9 @@
 const std = @import("std");
 const bench = @import("phrase_bench.zig");
 pub fn main() void {
-    mapping();
+    mapping(layout);
+    std.debug.print("Pure Zig mapping\n", .{});
+    mapping(@import("khmer_native.zig"));
     std.debug.print("Zig reference with output\n", .{});
     bench.run(false);
     std.debug.print("Zig packing + C + Go with output\n", .{});
@@ -20,13 +22,14 @@ fn now() i64 {
     return t.tv_sec * 1_000_000_000 + t.tv_nsec;
 }
 
-fn mapping() void {
+fn mapping(comptime impl: type) void {
     // 60 three-scalar groups, 120 columns. Include input packing and
     // output consumption for both the existing path and cache hits/misses.
     const Mode = enum { empty, uncached, cold, warm };
     var samples: [1000]i64 = undefined;
-    var cache: layout.MappingCache = .{};
+    var cache: impl.MappingCache = .{};
     for ([_]Mode{ .empty, .uncached, .cold, .warm }) |mode| {
+        if (impl != layout and mode == .empty) continue;
         for (&samples, 0..) |*ns, i| {
             const begin = now();
             if (mode == .empty) {
@@ -37,7 +40,7 @@ fn mapping() void {
                 if (n != 0) @panic("unexpected empty mapping");
                 continue;
             }
-            var run: layout.Run = .{};
+            var run: impl.Run = .{};
             for (0..180) |col| {
                 const word = [_]u21{ 'ក', '្', 'រ' };
                 const cp = if (mode == .cold and col == 0 and i % 2 == 0) 'ខ' else word[col % 3];

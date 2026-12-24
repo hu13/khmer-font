@@ -246,3 +246,68 @@ test "only plain numeric runs get per-cell fitting and a gap" {
     try std.testing.expectEqual(@as(u32, 17), (23 * @as(u32, q[0].fit_x) + 127) / 255);
     try std.testing.expectEqual(@as(i16, 2), q[1].bearings[0]);
 }
+
+// One uniform font scale and baseline for a complete grid. Inputs are
+// CoreText ink bounds across styles, never the contents of a terminal row.
+pub const GridFit = struct {
+    scale: f64,
+    shift: i16,
+
+    pub fn init(height: u32, baseline: u32, above: f64, below: f64) ?GridFit {
+        if (height < 6 or height > 32767 or baseline > height or
+            !(above > 0 and above < 32768 and below >= 0 and below < 32768)) return null;
+        const h: f64 = @floatFromInt(height);
+        const b: f64 = @floatFromInt(baseline);
+        // Leave two pixels per edge for hinted outlines and one for baseline rounding.
+        const scale = @min(1.0, (h - 5) / (above + below));
+        const lo = @ceil(below * scale) + 2;
+        const hi = h - @ceil(above * scale) - 2;
+        if (lo > hi) return null;
+        return .{ .scale = scale, .shift = @intFromFloat(std.math.clamp(b, lo, hi) - b) };
+    }
+};
+
+test "stock grid uses one proportional size across short and stacked text" {
+    for ([_]u32{ 21, 40, 48, 65 }) |height| {
+        const baseline = height / 4;
+        const fit = GridFit.init(height, baseline, 33.5, 17.25).?;
+        const target: f64 = @floatFromInt(@as(i32, @intCast(baseline)) + fit.shift);
+        try std.testing.expect(fit.scale > 0 and fit.scale <= 1);
+        for ([_][2]f64{ .{ 15, 0 }, .{ 33.5, 2 }, .{ 22, 17.25 }, .{ 33.5, 17.25 } }) |bounds| {
+            try std.testing.expect(target + @ceil(bounds[0] * fit.scale) < @as(f64, @floatFromInt(height)));
+            try std.testing.expect(target - @ceil(bounds[1] * fit.scale) >= 1);
+        }
+    }
+}
+
+test "stock grid retains fitting font metrics and rejects invalid probes" {
+    const fit = GridFit.init(40, 12, 25, 8).?;
+    try std.testing.expectEqual(@as(f64, 1), fit.scale);
+    try std.testing.expectEqual(@as(i16, 0), fit.shift);
+    try std.testing.expect(GridFit.init(0, 0, 3, 4) == null);
+    try std.testing.expect(GridFit.init(40, 41, 3, 4) == null);
+    try std.testing.expect(GridFit.init(40, 10, std.math.nan(f64), 2) == null);
+}
+
+// Grid-local font indexes. An unknown fallback keeps its original face.
+pub const Faces = struct {
+    entries: [4]struct { source: u16, fitted: u16 } = undefined,
+    count: usize = 0,
+
+    pub fn lookup(self: *const Faces, index: u16) ?u16 {
+        for (self.entries[0..self.count]) |pair| {
+            if (pair.source == index) return pair.fitted;
+        }
+        return null;
+    }
+};
+
+test "stock grid only substitutes faces captured by this grid" {
+    var faces: Faces = .{};
+    try std.testing.expect(faces.lookup(0) == null);
+    for (&faces.entries, 0..) |*entry, i| entry.* = .{ .source = @intCast(i), .fitted = @intCast(i + 50) };
+    faces.count = 4;
+    try std.testing.expectEqual(@as(u16, 50), faces.lookup(0).?);
+    try std.testing.expectEqual(@as(u16, 53), faces.lookup(3).?);
+    try std.testing.expect(faces.lookup(4) == null);
+}

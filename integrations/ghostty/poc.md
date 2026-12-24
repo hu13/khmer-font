@@ -503,3 +503,67 @@ each original row before comparing every original pixel.
 
 Pass a saved `scroll.pending.json` file directly to the reducer to recompute
 timing statistics offline. See [results and limitations](../../benchmarks/results/scroll.md).
+
+## Go-free Zig experiment
+
+Use a fresh disposable Ghostty checkout at `3b9972e41e7644502d808d324c3ba61697d490cd` for each build. Run from the khmer-font root on macOS arm64 with Xcode and Ghostty’s Zig 0.17.1. Set `HOST` to the checkout, `GHOSTTY_ZIG` to the compiler and `CORPUS` to an editable UTF-8 playground file. The example packages the supplied file both beside the app and inside it. Use only text intended for the package.
+
+```sh
+CORPUS=integrations/ghostty/playground/mixed-khmer.txt
+KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
+python3 -B integrations/ghostty/playground.py prepare "$HOST"
+make ghostty-build HOST="$HOST" GHOSTTY_ZIG="$GHOSTTY_ZIG"
+mkdir -p bin
+python3 -B integrations/ghostty/playground.py package "$HOST" "$CORPUS" bin/Ghostty-Khmer-Zig-Balanced
+unzip -tq bin/Ghostty-Khmer-Zig-Balanced.zip
+```
+
+This recipe defaults to Balanced for the local playground. To reproduce the original tall rows, omit `KHMER_GRID=stock`. Omit both playground steps for the ordinary opt-in host. Enable it with `KHMER_POC=1 KHMER_NATURAL=1 KHMER_AUTO_ROWS=1`. The playground alone turns these on at startup and uses a distinct local bundle ID, bundled settings and ad-hoc signature. It is intended for local testing. The default engine remains Go. `KHMER_SHARED=0` selects the older Go-backed reference and cannot be combined with Zig.
+
+Use Zig 0.16 for standalone checks. Run `zig test bindings/zig/khmer_native.zig` without Go. Run `KTE_CORPUS=/path/to/khmer_corpus.json make native` to include the optional pinned corpus in differential tests with the Go archive. For dedicated background diagnostics, use a separate fresh checkout and run `KHMER_ENGINE=zig python3 -B integrations/ghostty/dynamic_probe.py "$HOST" full` in place of preparation. The instrumented counters measure algorithm invocations. Zig makes zero Go calls. Never package an instrumented build.
+
+### Stock grid playground
+
+The original automatic row probe reserves vertical room even for ASCII. Compact restored stock rows, but resizing each run changed the apparent height of identical letters. Uniform measures a fixed Khmer sample across four styles at grid creation. [GridFit](../../bindings/zig/ink.zig) computes one proportional scale and baseline offset, with two pixels of clearance per edge and one for rounding. A [native patch](stock-grid.patch) creates at most four dedicated CoreText face copies. Compatible Khmer runs select the copy and include the index and baseline shift in the shape cache key. The grid, original faces and logical text stay unchanged. A new grid recalculates the metrics.
+
+Use the [Go-free build instructions](#go-free-zig-experiment) with a fresh checkout and the following preparation command. To reproduce Uniform, append `--uniform` to both playground.py commands and package to `bin/Ghostty-Khmer-Zig-Uniform`. The Uniform app has its own bundle ID.
+
+```sh
+KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
+```
+
+For a separate background probe, use both variables with `dynamic_probe.py "$HOST" full`. Build that host as dyn-full and a stock background control as dyn-stock under the same root. Run `python3 -B integrations/ghostty/stock_grid_check.py "$ROOT" "$OUT"` with a fresh output directory. This checks stock dimensions, ASCII pixel parity before and after Khmer, separators, digit strokes and row boundaries at 15 pt.
+
+The fixture includes corpus lines 26–32 and checks the vertical bounds of ក next to eight stacks. Compare the [previous Compact results](../../benchmarks/results/zig-native/stock-grid/README.md) with the [Uniform measurements](../../benchmarks/results/zig-native/uniform/README.md). Keep this mode opt-in. Short letters are smaller, horizontal containment still applies, and a font outside the measured set keeps its original size. The sample cannot prove clearance for every font and stack. See [#20](https://github.com/hu13/khmer-font/issues/20).
+
+### Balanced playground
+
+The Uniform review found 12 px letters too small at 15 pt. Balanced keeps its grid-wide font size calculation and adds Ghostty’s `adjust-cell-height = 20%` via a bundled profile. Every row gains space, including ASCII. The engine code is unchanged. At 15 pt on the tested 2× display the result was 48 px per row and a 15 px high ក. See the [captures and limitations](../../benchmarks/results/zig-native/balanced/README.md).
+
+The owner selected Balanced after comparing six modes. It is the default for the local stock-grid playground. The explicit `--balanced` flag remains supported for both commands. Use a fresh host.
+
+```sh
+KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
+python3 -B integrations/ghostty/playground.py prepare "$HOST" --balanced
+make ghostty-build HOST="$HOST" GHOSTTY_ZIG="$GHOSTTY_ZIG"
+python3 -B integrations/ghostty/playground.py package "$HOST" integrations/ghostty/playground/mixed-khmer.txt bin/Ghostty-Khmer-Zig-Balanced --balanced
+```
+
+Use separate background hosts as above. Pass `--balanced` last to stock_grid_check.py and dynamic.py. Both apply the same profile to stock, disabled and enabled hosts. The 15 pt grid check expects the tested 2× metrics.
+
+### Controlled overflow playground
+
+To use the [Balanced](#balanced-playground) size target with stock spacing, select `KHMER_ENGINE=zig KHMER_GRID=overflow` for preparation and use the ordinary playground commands without `--balanced`. Package to `bin/Ghostty-Khmer-Zig-Overflow`. For background hosts prepare the full dynamic probe with the same variables. Run stock_grid_check.py with `--overflow` and run dynamic.py without height overrides.
+
+The [patch](overflow.patch) measures against a virtual grid extended by one tenth of the original height on each side, rounded down. The host grid never changes. [Bounds checks](../../bindings/zig/overflow.zig) use each scaled quad’s horizontal extent and the neighboring rows’ original vertical bounds. They compare whole columns, with a one-pixel guard. A visible cursor, painted background, viewport edge, overlap, extension over 10% or grid wider than 1,024 columns prevents borrowing. The Metal vertex shader fits only the affected bitmap vertically. It preserves the source texture and grid coordinates. Flags are reconsidered when retained rows are submitted after a neighboring edit.
+
+Review detached marks, collision handling, colors and readability before adopting. This prototype covers grayscale Khmer text, with no guarantee for image overlays or unmeasured fonts. See [capture evidence](../../benchmarks/results/zig-native/overflow/README.md). Run `python3 -B integrations/ghostty/compare_modes.py bin/Ghostty-Khmer-Comparison.html` to embed all six captures and the neighboring-row test into a single local HTML page.
+
+### macOS archive verification
+
+On macOS 27.2.1 arm64, the original local Ghostty 3b9972e playground at 0cee0db passed ditto extraction but the user’s extracted app reported damage. Strict verification showed 13 added and missing theme paths. After Unicode NFD normalization every path and file hash matched the signed input. Packaging now normalizes theme filenames before signing and verifies a ditto round trip. For local releases also open a fresh copy of each ZIP with Archive Utility and run `codesign --verify --deep --strict` on the extracted app. Both repaired archives passed on 2026-12-24. The b949e44 Compact app also launched in the background. These local builds are ad-hoc signed and have no notarization.
+
+The replacement ZIP SHA-256 values supersede the original archived measurements.
+
+- Compact `b20862394c37e11312d07a557fee814646c319bdc5aefc575575cf97e265ecf4`
+- Original spacing `71f6c224be4cf4ffaaa11445f6b40effbb2ace9fa9a4440dc41502715d3eaecf`
