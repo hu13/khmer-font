@@ -25,7 +25,7 @@
 -            phrase_pen.shift = origin orelse 0;
 +            var origins: [layout.max_glyphs]f64 = undefined;
 +            const natural = run.khmer_natural and runs.getCount() == 1 and !status.right_to_left and
-+                layout.placeInto(positions, advances, indices, state.codepoints.items, cell_px, run.cells, run.khmer_padding, global.khmer.auto_rows, &origins);
++                layout.placeInto(positions, advances, indices, state.codepoints.items, cell_px, run.cells, layout.rasterPadding(positions, advances, cell_px, run.cells, run.khmer_padding), global.khmer.auto_rows, &origins);
              if (run.khmer_natural and global.khmer.trace and state.codepoints.items.len == 3 and
                  state.codepoints.items[0].codepoint == 0x1780 and state.codepoints.items[1].codepoint == 0x17d2 and state.codepoints.items[2].codepoint == 0x179a)
                  std.log.info("khmer-poc: natural={} cell_px={d} row_px={d}", .{ natural, cell_px, run.grid.metrics.cell_height });

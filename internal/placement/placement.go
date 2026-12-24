@@ -162,7 +162,7 @@ func PlaceInto(points []Scalar, glyphs []Glyph, cell float64, cols uint16, side 
 			w = cell
 			shift += cell - g.Advance
 		}
-		if !(x >= 0 && x+w <= room+limit) {
+		if !(x >= 0 && x+w <= 32767) {
 			return false
 		}
 		excess = max(excess, x+w-room)
@@ -170,11 +170,14 @@ func PlaceInto(points []Scalar, glyphs []Glyph, cell float64, cols uint16, side 
 	shift = 0
 	if excess > 0 {
 		first, last := points[0], points[len(points)-1]
-		if (first.Codepoint >= 0x17e0 && first.Codepoint <= 0x17e9) || last.Codepoint == ' ' || side == None || spaces > 1 || math.Ceil(excess) > limit || (spaces == 0 && first.Cluster == last.Cluster) {
+		if (first.Codepoint >= 0x17e0 && first.Codepoint <= 0x17e9) || last.Codepoint == ' ' || side == None || spaces > 1 || (spaces == 0 && first.Cluster == last.Cluster) {
 			return false
 		}
-		// Preserve natural positions for the host's bounded whole-word
-		// transform. Spaces and large deficits keep the existing fallback.
+		// Only hosts that bound the complete raster may exceed the
+		// blank allowance. Keep ordinary before/after shifts bounded.
+		if side != Contained && math.Ceil(excess) > limit {
+			return false
+		}
 		if side == Contained && (spaces != 0 || (room-1)*255 < (room+excess)*230) {
 			return false
 		}

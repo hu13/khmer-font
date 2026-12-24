@@ -39,6 +39,7 @@ pub fn run(comptime shared: bool) void {
         .{ .label = "two words", .spaces = 1, .expected = -8 },
         .{ .label = "trailing blank", .padding = .after, .expected = 0 },
         .{ .label = "no room", .padding = .none, .expected = null },
+        .{ .label = "dense contained", .columns = 42, .padding = .contained, .expected = 0 },
         .{ .label = "too wide", .columns = 44, .expected = null },
     };
     const iterations = 100_000;

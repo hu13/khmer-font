@@ -285,14 +285,14 @@ pub fn phraseOrigin(positions: anytype, advances: anytype, indices: anytype, poi
         separators += @intFromBool(space);
         const x = pen.step(p.x, a.width, space, cell);
         const width = if (space) cell else a.width;
-        if (!(x >= 0 and a.width >= 0 and x + width <= room + limit)) return null;
+        if (!(x >= 0 and a.width >= 0 and x + width <= 32767)) return null;
         excess = @max(excess, x + width - room);
     }
     if (excess == 0) return 0;
     // Keep numeric fields aligned to their grid columns (sample 34).
     if (points[0].codepoint >= 0x17e0 and points[0].codepoint <= 0x17e9) return null;
     if (points[points.len - 1].codepoint == ' ') return null;
-    if (padding == .none or separators > 1 or @ceil(excess) > limit) return null;
+    if (padding == .none or separators > 1 or (padding != .contained and @ceil(excess) > limit)) return null;
     // Moving an isolated cluster cannot improve internal spacing. Compare
     // mapped columns, since several glyphs can share the same base.
     if (separators == 0 and points[0].cluster == points[points.len - 1].cluster) return null;
@@ -387,4 +387,23 @@ pub fn sharedRows(height: u32, baseline: u32, ascent: f64, descent: f64, em: f64
     var result: c.khmer_padding_t = undefined;
     if (c.khmer_row_metrics_v1(height, baseline, ascent, descent, em, &result) != c.KHMER_OK) return null;
     return result;
+}
+
+// A raster-aware host may request bounded fitting instead of borrowing
+// more than the allowed blank. Go still validates every glyph in the run.
+pub fn rasterPadding(positions: anytype, advances: anytype, cell: f64, columns: u16, side: Padding) Padding {
+    if ((side != .before and side != .after) or positions.len == 0 or positions.len != advances.len) return side;
+    const last = positions.len - 1;
+    const room = cell * @as(f64, @floatFromInt(columns));
+    return if (positions[last].x + advances[last].width > room + @floor(cell * 0.75)) .contained else side;
+}
+
+test "raster-aware padding keeps the shift limit and respects blocked runs" {
+    const pos = [_]struct { x: f64 }{.{ .x = 200 }};
+    var adv = [_]struct { width: f64 }{.{ .width = 208 }};
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .before) == .before);
+    adv[0].width = 209;
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .before) == .contained);
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .after) == .contained);
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .none) == .none);
 }
