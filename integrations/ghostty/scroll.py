@@ -38,7 +38,7 @@ def fixture(path):
     path.with_suffix(".waiting").touch()
     bursts = []
     for i in range(len(ORDER)):
-        wait_for(path.with_suffix(f".{i}.go"))
+        wait_for(path.with_suffix(f".{i}.start"))
         stamps = []
         for n in range(COUNT):
             stamps.append(dynamic.write(b"\r\n" + lines[n % 2]))
@@ -78,7 +78,7 @@ def run(root, out, match_height):
                     wait_for(folder / f"{mode}-scroll.waiting", futures)
                 for i, order in enumerate(ORDER):
                     for mode in order:
-                        (folder / f"{mode}-scroll.{i}.go").touch()
+                        (folder / f"{mode}-scroll.{i}.start").touch()
                         wait_for(folder / f"{mode}-scroll.{i}.done", futures)
                     print(width, i + 1, order, flush=True)
                 (folder / "finished").touch()
