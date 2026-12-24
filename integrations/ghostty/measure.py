@@ -60,7 +60,7 @@ def check_presentation(app, background):
             raise ValueError("Ghostty build does not match requested presentation mode")
 
 
-def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None):
+def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None, match_height=False):
     selection = case == "selection"
     env = dict(os.environ, GHOSTTY_LOG="stderr")
     for key in list(env):
@@ -69,9 +69,9 @@ def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None)
     env["M2E_PHASE"] = "1" if phase else "0"
     script = Path(__file__).resolve()
     if dynamic:
-        if not background or case != "dynamic":
+        if not background or case not in ("dynamic", "scroll"):
             raise ValueError("dynamic probes require dedicated background builds")
-        script = script.with_name("dynamic.py")
+        script = script.with_name(case + ".py")
         width, trials, cases = dynamic
         env["M6_TRIALS"] = str(trials)
     else:
@@ -89,6 +89,7 @@ def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None)
             "--window-padding-x=0", "--window-padding-y=0", "--window-inherit-font-size=false",
             "--copy-on-select=primary", "--font-size=" + ("18" if selection else "8"),
             "--window-width=" + str(width),
+            *(["--adjust-cell-height=15"] if match_height and mode != "shared" else []),
             "--window-height=" + ("9" if selection else "40"),
             "-e", "/usr/bin/python3", str(script), "fixture", case, str(dimensions)]
     with prefix.with_suffix(".log").open("wb") as log:

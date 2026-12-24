@@ -94,7 +94,7 @@ def run_window(args, env, log, helper, title, dimensions, case, mode, *, backgro
                 try:
                     for name in cases:
                         ready = dimensions.with_suffix("." + name + ".ready")
-                        deadline = time.monotonic() + (120 if case == "dynamic" else 25)
+                        deadline = time.monotonic() + (120 if case in ("dynamic", "scroll") else 25)
                         while not ready.exists():
                             if app.poll() is not None or (badge and badge.poll() is not None) or time.monotonic() > deadline:
                                 raise RuntimeError(f"Window closed or timed out before {name}, see {log.name}")

@@ -70,3 +70,12 @@ ghostty-dynamic: ## Measure scrolling, edits and unchanged callbacks behind the 
 	$(PYTHON) -B $(GHOSTTY)/dynamic.py "$(DYNAMIC_ROOT)" "$$out/run" 10 && \
 	$(PYTHON) -B $(GHOSTTY)/dynamic_report.py "$$out/run" > "$$out/summary.json" && \
 	echo "Background diagnostics in $$out/summary.json"
+
+.PHONY: ghostty-scroll
+ghostty-scroll: ## Interleave background ASCII scrolls at default and matched grid heights
+	@mkdir -p bin/live
+	@set -e; out=$$(mktemp -d bin/live/scroll.XXXXXX); echo "Results in $$out"; \
+	$(PYTHON) -B $(GHOSTTY)/scroll.py "$(DYNAMIC_ROOT)" "$$out/default"; \
+	$(PYTHON) -B $(GHOSTTY)/scroll_report.py "$$out/default"; \
+	$(PYTHON) -B $(GHOSTTY)/scroll.py "$(DYNAMIC_ROOT)" "$$out/tall" --match-height; \
+	$(PYTHON) -B $(GHOSTTY)/scroll_report.py "$$out/tall"

@@ -29,13 +29,18 @@ def write(data):
     return t
 
 
-def fixture(path):
+def configure(path):
     attrs = termios.tcgetattr(0)
     attrs[3] &= ~(termios.ECHO | termios.ICANON)
     termios.tcsetattr(0, termios.TCSAFLUSH, attrs)
     time.sleep(.65)
     size = os.get_terminal_size()
     path.write_text(json.dumps(list(size)))
+    return size
+
+
+def fixture(path):
+    size = configure(path)
     spans = {}
     for text in TEXT:
         body = payload(size.columns, text)

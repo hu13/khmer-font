@@ -478,3 +478,28 @@ diagnostic summary without opening windows, run
 ```sh
 python3 -B integrations/ghostty/dynamic_report.py benchmarks/results/dynamic.pending.json
 ```
+
+### Interleaved ASCII scrolling
+
+Use the same two [background diagnostic builds](#background-allocation-and-cache-diagnostics)
+as the dynamic suite. Run `make ghostty-scroll` for both comparisons or use
+the individual commands below. The second comparison raises the two shorter control
+grids by 15 pixels per cell to match the shared grid on the pinned Mac.
+
+```sh
+python3 -B integrations/ghostty/scroll.py bin/live bin/live/scroll-paired
+python3 -B integrations/ghostty/scroll_report.py bin/live/scroll-paired
+python3 -B integrations/ghostty/scroll.py bin/live bin/live/scroll-height --match-height
+python3 -B integrations/ghostty/scroll_report.py bin/live/scroll-height
+```
+
+Use fresh output directories. Three background fixtures stay open at each
+width. Only one receives scroll writes at a time. The runner waits until all
+initial captures finish before starting the first burst and takes the final
+captures after all bursts. The reducer verifies the order using PTY write
+timestamps and compares decoded pixels against the dynamic ASCII controls.
+For the taller controls it verifies eight blank lines above and seven below
+each original row before comparing every original pixel.
+
+Pass a saved `scroll.pending.json` file directly to the reducer to recompute
+timing statistics offline. See [results and limitations](../../benchmarks/results/scroll.md).
