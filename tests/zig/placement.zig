@@ -72,3 +72,28 @@ test "shared placement fixtures match the live Zig rules" {
         try t.expectEqualSlices(u32, a.expected, run.columns[0..run.count]);
     }
 }
+
+test "cached origins match direct Go across capacity, grid and text changes" {
+    var cache: layout.MappingCache = .{};
+    for ([_]usize{ 3, 255, 256, 3 }) |len| {
+        var input: layout.Run = .{};
+        for (0..len) |i| {
+            const cp = ([_]u21{ 'ក', '្', 'រ' })[i % 3];
+            try t.expect(input.append(cp, @intCast((i / 3) * 2 + @intFromBool(i % 3 == 2))));
+        }
+        if (len == layout.Run.limit) {
+            try t.expect(!input.append('ខ', 999));
+            try t.expectEqual(len, input.count);
+        }
+
+        for ([_]u32{ 0, 3, 0, 65535, 1 }) |offset| {
+            var actual = input;
+            for (actual.columns[0..len]) |*col| col.* += offset;
+            const end = actual.columns[len - 1] + 1;
+            var expected = actual;
+            try t.expectEqual(try expected.map(end), try cache.map(&actual, end));
+            try t.expectEqualSlices(u32, expected.columns[0 .. len + 1], actual.columns[0 .. len + 1]);
+            try t.expectEqualSlices(u21, input.points[0..len], actual.points[0..len]);
+        }
+    }
+}

@@ -123,6 +123,8 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 
 **Mapping reuse at cbe0595.** The [ten-trial comparison](../benchmarks/results/mapping.md) revises the earlier warm-call finding. Repeated translated runs now reuse Go mappings. The cleared 120 × 40 fixture issued no warm calls. The stock-relative ASCII difference still needs investigation under [#12](https://github.com/hu13/khmer-font/issues/12). Keep M2e.4 opt-in pending visual approval and the remaining M6 checks.
 
+**Plain row investigation.** The [row dispatch retest](../benchmarks/results/row-dispatch.md) separated ASCII and disabled rows from the Khmer shaping and painting branches. Ten fresh paired trials remained inside the 2 ms redraw target. ASCII still crossed the 5% threshold against stock in both modes. Zero native run calls do not establish stock parity. Keep [#12](https://github.com/hu13/khmer-font/issues/12) and the visual approval gate open.
+
 **Exit when** both M2d and M2e pass. Then harden the shared placement ABI in M3. The Warp adapter is paused by project decision. A Rust core decision in M6 must retain the same host contract and fixtures.
 
 ## 3. Harden the Go core and Ghostty integration

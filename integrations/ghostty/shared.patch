@@ -57,8 +57,96 @@
      alloc: Allocator,
 --- a/src/font/shaper/run.zig
 +++ b/src/font/shaper/run.zig
-@@ -409,3 +409,3 @@
+@@ -69,4 +69,8 @@
+
+     pub fn next(self: *RunIterator, alloc: Allocator) !?TextRun {
++        return if (global.khmer.enabled) self.nextForRow(alloc, true) else self.nextForRow(alloc, false);
++    }
++
++    pub fn nextForRow(self: *RunIterator, alloc: Allocator, comptime khmer: bool) !?TextRun {
+         const slice = &self.opts.cells;
+         const cells: []const terminal.page.Cell = slice.items(.raw);
+@@ -95,5 +99,5 @@
+         var pending: KhmerRun = .{};
+         var pending_end: u32 = 0;
+-        var bypass = !global.khmer.enabled;
++        var bypass = !khmer;
+         var pure = true;
+         var mapped = false;
+@@ -415,5 +419,5 @@
+         const saved = run.columns[count - 1];
          if (fail) run.columns[count - 1] = end + 1;
 -        const groups = if (bypass) 0 else run.map(end) catch 0;
 +        const groups = if (bypass) 0 else self.hooks.shaper.khmer_mapping.map(run, end) catch 0;
          if (fail) run.columns[count - 1] = saved;
+         for (run.points[0..count], run.columns[0..count]) |cp, x| {
+--- a/src/renderer/generic.zig
++++ b/src/renderer/generic.zig
+@@ -2933,4 +2933,27 @@
+             links: *const terminal.RenderState.CellSet,
+         ) !void {
++            // One scan per enabled row. Specialize both the iterator and
++            // painter so ordinary rows have no per-cell Khmer work.
++            if (global.khmer.enabled) {
++                for (cells.slice().items(.raw)) |cell| {
++                    const cp = cell.codepoint();
++                    if ((cp >= 0x1780 and cp <= 0x17ff) or (cp >= 0x19e0 and cp <= 0x19ff))
++                        return self.rebuildRowImpl(y, row, cells, preedit_range, selection, highlights, links, true);
++                }
++            }
++            return self.rebuildRowImpl(y, row, cells, preedit_range, selection, highlights, links, false);
++        }
++
++        fn rebuildRowImpl(
++            self: *Self,
++            y: terminal.size.CellCountInt,
++            row: terminal.page.Row,
++            cells: *std.MultiArrayList(terminal.RenderState.Cell),
++            preedit_range: ?PreeditRange,
++            selection: ?[2]terminal.size.CellCountInt,
++            highlights: *const std.ArrayList(terminal.RenderState.Highlight),
++            links: *const terminal.RenderState.CellSet,
++            comptime khmer: bool,
++        ) !void {
+             const state = &self.terminal_state;
+
+@@ -2987,9 +3010,9 @@
+             run_iter_opts.applyBreakConfig(self.config.font_shaping_break);
+             var run_iter = self.font_shaper.runIterator(run_iter_opts);
+-            var shaper_run: ?font.shape.TextRun = try run_iter.next(self.alloc);
++            var shaper_run: ?font.shape.TextRun = try run_iter.nextForRow(self.alloc, khmer);
+             var shaper_cells: ?[]const font.shape.Cell = null;
+             var shaper_cells_i: usize = 0;
+             var ink_batch: @import("../font/shaper/khmer_ink.zig").Batch = .{};
+-            defer if (@hasField(shaderpkg.CellText, "fit_x")) {
++            defer if (khmer and @hasField(shaderpkg.CellText, "fit_x")) {
+                 ink_batch.flush(self.cells.fg_rows[y + 1].items, self.grid_metrics.cell_width);
+             };
+@@ -3019,5 +3042,5 @@
+                     while (shaper_run) |run| {
+                         if (run.offset + run.cells > x) break;
+-                        shaper_run = try run_iter.next(self.alloc);
++                        shaper_run = try run_iter.nextForRow(self.alloc, khmer);
+                         shaper_cells = null;
+                         shaper_cells_i = 0;
+@@ -3289,5 +3312,5 @@
+                 // we need to get the next run from the run iterator.
+                 if (shaper_cells != null and shaper_cells_i >= shaper_cells.?.len) {
+-                    shaper_run = try run_iter.next(self.alloc);
++                    shaper_run = try run_iter.nextForRow(self.alloc, khmer);
+                     shaper_cells = null;
+                     shaper_cells_i = 0;
+@@ -3361,5 +3384,5 @@
+                         };
+                     }
+-                    if (@hasField(shaderpkg.CellText, "fit_x") and run.khmer_natural and global.khmer.auto_rows) {
++                    if (khmer and @hasField(shaderpkg.CellText, "fit_x") and run.khmer_natural and global.khmer.auto_rows) {
+                         // Only include blank cells explicitly granted by the run iterator.
+                         const before: u16 = @intFromBool(run.khmer_padding == .before);
+@@ -3371,5 +3394,5 @@
+                         );
+                     }
+-                    if (@hasField(shaderpkg.CellText, "fit_x") and run.khmer_fit and complete and cell.codepoint() >= 0x1780 and cell.codepoint() <= 0x17ff) {
++                    if (khmer and @hasField(shaderpkg.CellText, "fit_x") and run.khmer_fit and complete and cell.codepoint() >= 0x1780 and cell.codepoint() <= 0x17ff) {
+                         const quads = self.cells.fg_rows[y + 1].items[first_quad..];
+                         // CoreText may emit several cells of ink at one origin.
