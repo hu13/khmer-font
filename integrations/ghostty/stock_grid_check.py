@@ -11,16 +11,30 @@ import digits
 import measure
 import visual
 
-CASES = ("ascii", "mixed", "return")
+CASES = ("ascii", "mixed", "review", "return")
+WIDTH = 80
+STACKS = ("ក", "ក្រ", "ស្ត្រី", "ក្នុង", "សិទ្ធិ", "ខ្ញុំ", "ព្រះ", "ប្អូន")
+
+
+def review_rows():
+    corpus = Path(__file__).with_name("playground") / "mixed-khmer.txt"
+    lines = corpus.read_text().splitlines()[25:32]
+    if len(lines) != 7 or "ព្រឹកមួយ" not in lines[0]:
+        raise ValueError("unexpected review corpus")
+    return lines + [""] + ["  ក " + word for word in STACKS]
 
 
 def fixture(path):
     time.sleep(.65)
-    if tuple(os.get_terminal_size()) != (40, 40):
+    if tuple(os.get_terminal_size()) != (WIDTH, 40):
         raise ValueError(os.get_terminal_size())
     for case in CASES:
         rows = (*digits.ROWS, "  ស្ត្រី ក្នុង សិទ្ធិ ខ្ញុំ ព្រះ") if case == "mixed" else ("  The quick brown fox 0123456789",)
-        os.write(1, ("\033[?25l\033[2J\033[H" + "\r\n".join(rows * (40 // len(rows)))).encode())
+        if case == "review":
+            rows = review_rows()
+        else:
+            rows = rows * (40 // len(rows))
+        os.write(1, ("\033[?25l\033[2J\033[H" + "\r\n".join(rows)).encode())
         time.sleep(.25)
         visual.checkpoint(path, case)
 
@@ -32,14 +46,14 @@ def check(out):
         for case in CASES:
             name = f"{mode}-{case}"
             result = visual.pixels(out / (name + ".png"))
-            if result[0] != control[0] or (case != "mixed" and result != control):
+            if result[0] != control[0] or (case in ("ascii", "return") and result != control):
                 raise ValueError(f"stock grid or ASCII changed at {name}")
             results[name] = result
     if results["stock-mixed"] != results["disabled-mixed"] or results["stock-mixed"] == results["shared-mixed"]:
         raise ValueError("unexpected disabled image or missing Khmer rendering")
     with Image.open(out / "shared-mixed.png") as image:
         gray = image.convert("L")
-    w, h = gray.width // 40, gray.height // 40
+    w, h = gray.width // WIDTH, gray.height // 40
     for row in range(40):
         band = gray.crop((0, row*h, gray.width, (row+1)*h))
         scan = band.point(lambda x: 255 if x > 100 else 0).getprojection()[1]
@@ -54,6 +68,26 @@ def check(out):
         strokes = ["".join("#" if gray.getpixel((w*col+x, h*row+y)) > 100 else " " for x in range(w)) for y in range(h)]
         if not any(len(s.split()) == 3 for s in strokes):
             raise ValueError(f"missing digit strokes at {row}, {col}")
+    with Image.open(out / "shared-review.png") as image:
+        review = image.convert("L")
+    bases = []
+    for row in range(len(review_rows())):
+        if row == 7:
+            continue
+        band = review.crop((0, row*h, review.width, (row+1)*h))
+        scan = band.point(lambda x: 255 if x > 100 else 0).getprojection()[1]
+        if not any(scan) or scan[0] or scan[-1]:
+            raise ValueError(f"review row clearance at {row}")
+        if row >= 8:
+            # Compare the first glyph across different stacks on its right.
+            tile = band.crop((2*w, 0, 3*w, h))
+            ink = tile.point(lambda x: 255 if x > 100 else 0).getbbox()
+            if ink is None:
+                raise ValueError(f"missing base at {row}")
+            bases.append((ink[1], ink[3]))
+    if len(set(bases)) != 1:
+        raise ValueError(f"base height or baseline changed: {bases}")
+    results["base_vertical_bounds"] = bases
     (out / "grid.json").write_text(json.dumps(results, indent=2) + "\n")
     print("15 pt cell pixels", w, h)
 
@@ -69,14 +103,14 @@ def run(root, out):
         args = [str(app), "--config-default-files=false", "--shell-integration=none",
                 "--window-save-state=never", "--quit-after-last-window-closed=true",
                 "--window-decoration=none", "--resize-overlay=never", "--window-padding-x=0",
-                "--window-padding-y=0", "--font-size=15", "--window-width=40", "--window-height=40",
+                "--window-padding-y=0", "--font-size=15", f"--window-width={WIDTH}", "--window-height=40",
                 "-e", "/usr/bin/python3", str(Path(__file__).resolve()), "fixture", str(path)]
         env = {k: v for k, v in os.environ.items() if not k.startswith("KHMER_")}
         if mode == "shared":
             env.update(KHMER_POC="1", KHMER_AUTO_ROWS="1", KHMER_NATURAL="1")
         with path.with_suffix(".log").open("wb") as log:
             visual.run_window(args, env, log, helper, mode, path, "grid", mode,
-                              background=True, cases=CASES, width=40)
+                              background=True, cases=CASES, width=WIDTH)
     check(out)
 
 

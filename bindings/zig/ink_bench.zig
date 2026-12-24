@@ -9,7 +9,34 @@ fn now() i64 {
 }
 
 pub fn main() void {
-    const Quad = struct { grid_pos: [2]u16, bearings: [2]i16, glyph_size: [2]u32, fit_x: u8 = 255, fit_y: u8 = 255, bools: struct { khmer_scaled: bool = false } = .{}, atlas: enum { grayscale, color } = .grayscale };
+    var faces: ink.Faces = .{};
+    for (&faces.entries, 0..) |*entry, i| entry.* = .{ .source = @intCast(i), .fitted = @intCast(i + 10) };
+    faces.count = 4;
+    for ([_]u16{ 0, 3, 4 }) |idx| {
+        std.debug.print("four faces lookup {d} ps/run", .{idx});
+        for (0..5) |_| {
+            const start = now();
+            for (0..100000) |_| {
+                std.mem.doNotOptimizeAway(&faces);
+                std.mem.doNotOptimizeAway(faces.lookup(idx));
+            }
+            std.debug.print(" {d}", .{@divTrunc(now() - start, 100)});
+        }
+        std.debug.print("\n", .{});
+    }
+    std.debug.print("stock grid size and baseline ps/grid", .{});
+    for (0..5) |_| {
+        const start = now();
+        for (0..100000) |i| {
+            const height: u32 = @intCast(32 + i % 20);
+            const fit = ink.GridFit.init(height, 10, 33.5, 17.25).?;
+            std.mem.doNotOptimizeAway(fit.scale);
+            std.mem.doNotOptimizeAway(fit.shift);
+        }
+        std.debug.print(" {d}", .{@divTrunc(now() - start, 100)});
+    }
+    std.debug.print("\n", .{});
+    const Quad = struct { grid_pos: [2]u16, bearings: [2]i16, glyph_size: [2]u32, fit_x: u8 = 255, bools: struct { khmer_scaled: bool = false } = .{}, atlas: enum { grayscale, color } = .grayscale };
     const Cell = struct {
         cp: u21,
         marked: bool = false,
@@ -49,22 +76,6 @@ pub fn main() void {
     inline for (.{ 6, 62 }) |n| {
         var original: [n]Quad = undefined;
         for (&original, 0..) |*q, i| q.* = .{ .grid_pos = .{ @intCast(i), 0 }, .bearings = .{ 0, 12 }, .glyph_size = .{ 20, 14 } };
-        for ([_]u32{ 40, 21 }) |height| {
-            original[0].bearings[1] = 30;
-            std.debug.print("{d} quads stock height {d} ns/run", .{ n, height });
-            for (0..5) |_| {
-                const start = now();
-                for (0..100000) |_| {
-                    std.mem.doNotOptimizeAway(&original);
-                    var q = original;
-                    ink.fitHeight(&q, height);
-                    std.mem.doNotOptimizeAway(&q);
-                }
-                std.debug.print(" {d}", .{@divTrunc(now() - start, 100000)});
-            }
-            std.debug.print("\n", .{});
-        }
-        original[0].bearings[1] = 12;
         for ([_]u32{ 20, 29, 38, 220 }) |width| {
             original[n - 1].glyph_size[0] = width;
             std.debug.print("{d} quads final width {d} ns/run", .{ n, width });

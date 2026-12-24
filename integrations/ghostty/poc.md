@@ -524,9 +524,9 @@ Use Zig 0.16 for standalone checks. Run `zig test bindings/zig/khmer_native.zig`
 
 ### Stock grid playground
 
-The original automatic row probe reserves vertical room at grid creation even for ASCII. The compact variant preserves Ghostty’s original cell height and baseline throughout the session. This avoids reflow when Khmer appears or scrolls away. Horizontal grouping and natural spacing stay enabled. Complete grayscale Khmer runs that cross the inset first shift as one unit. Only oversized runs scale vertically. Digits use the same height policy independently. The cached glyphs, Unicode, grid coordinates and non-Khmer paths stay unchanged.
+The original automatic row probe reserves vertical room even for ASCII. Compact restored stock rows, but resizing each run changed the apparent height of identical letters. Uniform measures a fixed Khmer sample across four styles at grid creation. [GridFit](../../bindings/zig/ink.zig) computes one proportional scale and baseline offset, with two pixels of clearance per edge and one for rounding. A [native patch](stock-grid.patch) creates at most four dedicated CoreText face copies. Compatible Khmer runs select the copy and include the index and baseline shift in the shape cache key. The grid, original faces and logical text stay unchanged. A new grid recalculates the metrics.
 
-Use the [Go-free build instructions](#go-free-zig-experiment) with a fresh checkout and the following preparation command. Use a new output directory such as `bin/Ghostty-Khmer-Zig-Compact` when packaging. The compact app has its own bundle ID.
+Use the [Go-free build instructions](#go-free-zig-experiment) with a fresh checkout and the following preparation command. Use a new output directory such as `bin/Ghostty-Khmer-Zig-Uniform` when packaging. The Uniform app has its own bundle ID.
 
 ```sh
 KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
@@ -534,7 +534,7 @@ KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
 
 For a separate background probe, use both variables with `dynamic_probe.py "$HOST" full`. Build that host as dyn-full and a stock background control as dyn-stock under the same root. Run `python3 -B integrations/ghostty/stock_grid_check.py "$ROOT" "$OUT"` with a fresh output directory. This checks stock dimensions, ASCII pixel parity before and after Khmer, separators, digit strokes and row boundaries at 15 pt.
 
-Keep the variant opt-in. A tall stack can compress nearby glyphs in the same shaped run, and disjoint runs can shift independently. Incomplete batches, unsupported atlases and unrepresentable transforms retain host vertical placement. Review the [measured limits](../../benchmarks/results/zig-native/stock-grid/README.md) and [#20](https://github.com/hu13/khmer-font/issues/20) before considering a default.
+The fixture includes corpus lines 26–32 and checks the vertical bounds of ក next to eight stacks. Compare the [previous Compact results](../../benchmarks/results/zig-native/stock-grid/README.md) with the [Uniform measurements](../../benchmarks/results/zig-native/uniform/README.md). Keep this mode opt-in. Short letters are smaller, horizontal containment still applies, and a font outside the measured set keeps its original size. The sample cannot prove clearance for every font and stack. See [#20](https://github.com/hu13/khmer-font/issues/20).
 
 ### macOS archive verification
 

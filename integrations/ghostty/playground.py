@@ -28,7 +28,7 @@ def compact(host):
 
 
 def bundle_id(host):
-    return BUNDLE + (".stockgrid" if compact(host) else "")
+    return BUNDLE + (".uniform" if compact(host) else "")
 
 
 def prepare(host):
@@ -44,7 +44,7 @@ def prepare(host):
             raise ValueError(old)
         text = text.replace(old, new)
     if compact(host):
-        text = text.replace(BUNDLE, bundle_id(host)).replace('"Ghostty Khmer Zig"', '"Ghostty Khmer Zig Compact"')
+        text = text.replace(BUNDLE, bundle_id(host)).replace('"Ghostty Khmer Zig"', '"Ghostty Khmer Zig Uniform"')
     project.write_text(text)
     replace(host / "macos/Sources/Ghostty/Ghostty.Config.swift",
             "            } else {\n                ghostty_config_load_default_files(cfg)",
@@ -110,7 +110,7 @@ def package(host, corpus, out):
     if out.with_suffix(".zip").exists() or out.suffix:
         raise ValueError("choose a fresh directory name without a suffix")
     out.mkdir()
-    app = out / ("Ghostty Khmer Zig Compact.app" if compact(host) else NAME)
+    app = out / ("Ghostty Khmer Zig Uniform.app" if compact(host) else NAME)
     subprocess.run(["ditto", src, app], check=True)
     resources = app / "Contents/Resources"
     shutil.copyfile(HERE / "playground/khmer-play.conf", resources / "khmer-play.conf")
@@ -120,7 +120,7 @@ def package(host, corpus, out):
     digest = hashlib.sha256((out / "mixed-khmer.txt").read_bytes()).hexdigest()
     readme = (HERE / "playground/README.txt").read_text()
     if compact(host):
-        readme = readme.replace(NAME, app.name).replace("automatic row height", "stock row height with tall Khmer fitted inside each row")
+        readme = readme.replace(NAME, app.name).replace("automatic row height", "stock row height with one Khmer size and baseline per grid")
     (out / "Read me.txt").write_text(readme + f"khmer-font packaging checkout {rev}\nCorpus SHA-256 {digest}\n")
     shutil.copyfile(HERE / "LICENSE.ghostty", out / "LICENSE.ghostty")
     sign_and_archive(app)

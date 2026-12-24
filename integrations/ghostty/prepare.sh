@@ -4,6 +4,10 @@ set -eu
 host=$(cd "${1:?pass a clean Ghostty checkout}" && pwd)
 cd "$(dirname "$0")/../.."
 patch="$PWD/integrations/ghostty/renderer.patch"
+if [ "${KHMER_GRID:-}" = stock ] && [ "${KHMER_ENGINE:-go}" != zig ]; then
+    echo "stock grid requires KHMER_ENGINE=zig" >&2
+    exit 2
+fi
 test "$(git -C "$host" rev-parse HEAD)" = 3b9972e41e7644502d808d324c3ba61697d490cd || {
     echo "Expected the pinned Ghostty commit 3b9972e41" >&2
     exit 1
@@ -36,5 +40,5 @@ if [ "${KHMER_SHARED:-1}" = 1 ]; then
     git -C "$host" apply "$PWD/integrations/ghostty/shared.patch"
 fi
 if [ "${KHMER_GRID:-}" = stock ]; then
-    python3 -B "$PWD/integrations/ghostty/stock_grid.py" "$host"
+    git -C "$host" apply "$PWD/integrations/ghostty/stock-grid.patch"
 fi
