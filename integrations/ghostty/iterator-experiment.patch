@@ -1,0 +1,38 @@
+--- a/src/font/shaper/run.zig
++++ b/src/font/shaper/run.zig
+@@ -51,4 +51,6 @@
+     opts: shape.RunOptions,
+     i: usize = 0,
++    // A font boundary already resolved the next cell on this immutable row.
++    next_font: ?font.Collection.Index = null,
+
+     /// The end of the cells to shape. Trailing blank cells are skipped even
+@@ -80,4 +82,9 @@
+
+         const max = self.max;
++
++        const initial = self.i;
++        const first_font = self.next_font;
++        self.next_font = null;
++        errdefer self.next_font = null;
+
+         // Invisible cells don't have any glyphs rendered,
+@@ -258,4 +265,7 @@
+                 fallback: ?u32 = null,
+             } = font_info: {
++                if (j == initial) {
++                    if (first_font) |idx| break :font_info .{ .idx = idx };
++                }
+                 // If we find a font that supports this entire grapheme
+                 // then we use that.
+@@ -294,5 +304,9 @@
+
+             // If our fonts are not equal, then we're done with our run.
+-            if (font_info.idx != current_font) break;
++            if (font_info.idx != current_font) {
++                // Never reuse a replacement codepoint as an original glyph.
++                if (font_info.fallback == null) self.next_font = font_info.idx;
++                break;
++            }
+
+             // Buffer only compatible, visible Khmer cells, after the normal

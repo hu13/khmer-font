@@ -1,0 +1,36 @@
+80 stock first scroll allocations 40
+80 stock unmatched 0
+80 disabled first scroll allocations 40
+80 disabled unmatched 0
+80 shared first scroll allocations 40
+80 shared unmatched 0
+80 stock stock update 0.754 / 1.330 +0.0% 0 above 5%
+80 stock stock draw 0.183 / 0.272 +0.0% 0 above 5%
+80 stock stock total 0.949 / 1.542 +0.0% 0 above 5%
+80 disabled stock update 0.889 / 1.662 +14.9% 7 above 5%
+80 disabled stock draw 0.186 / 0.283 +4.5% 5 above 5%
+80 disabled stock total 1.090 / 1.922 +8.1% 7 above 5%
+80 shared stock update 0.898 / 1.883 +36.2% 10 above 5%
+80 shared stock draw 0.184 / 0.276 -5.8% 5 above 5%
+80 shared stock total 1.090 / 2.127 +30.4% 9 above 5%
+80 shared disabled update 0.898 / 1.883 +13.1% 7 above 5%
+80 shared disabled draw 0.184 / 0.276 +2.2% 6 above 5%
+80 shared disabled total 1.090 / 2.127 +9.8% 7 above 5%
+160 stock first scroll allocations 40
+160 stock unmatched 0
+160 disabled first scroll allocations 40
+160 disabled unmatched 0
+160 shared first scroll allocations 40
+160 shared unmatched 0
+160 stock stock update 2.859 / 3.723 +0.0% 0 above 5%
+160 stock stock draw 0.233 / 0.332 +0.0% 0 above 5%
+160 stock stock total 3.111 / 3.965 +0.0% 0 above 5%
+160 disabled stock update 3.381 / 4.123 +16.2% 9 above 5%
+160 disabled stock draw 0.243 / 0.367 +6.5% 7 above 5%
+160 disabled stock total 3.633 / 4.372 +17.6% 8 above 5%
+160 shared stock update 3.098 / 4.225 +15.1% 8 above 5%
+160 shared stock draw 0.231 / 0.342 -6.2% 5 above 5%
+160 shared stock total 3.329 / 4.563 +17.8% 8 above 5%
+160 shared disabled update 3.098 / 4.225 +3.7% 4 above 5%
+160 shared disabled draw 0.231 / 0.342 -10.5% 4 above 5%
+160 shared disabled total 3.329 / 4.563 +3.0% 4 above 5%

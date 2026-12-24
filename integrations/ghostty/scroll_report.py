@@ -21,10 +21,11 @@ PHASES = ("setup", "lock", "terminal", "pre_rows", "rows", "post_rows")
 
 ROW_PHASES = ("sample", "iterator", "lookup", "emission", "residual")
 ROW_OFFSET = 9 + len(PHASES)
+FIT_OFFSET = ROW_OFFSET + 7
 
 
 def row_times(frame):
-    count, elapsed, iterator, lookup, emission, hits, sites = frame[ROW_OFFSET:]
+    count, elapsed, iterator, lookup, emission, hits, sites = frame[ROW_OFFSET:FIT_OFFSET]
     residual = elapsed - iterator - lookup - emission
     if (count != 8 or hits * 5 != frame[4] or sites < hits or
             min(iterator, lookup, emission) <= 0 or residual < 0 or
@@ -33,7 +34,26 @@ def row_times(frame):
     return elapsed, iterator, lookup, emission, residual
 
 
-def extract(log, spans, *, split=False, sampled=False):
+def fitting_times(frame, enabled):
+    fit, sites = frame[FIT_OFFSET:]
+    emission = frame[ROW_OFFSET + 4]
+    # Each repeated word occupies six Khmer cells per sampled row.
+    expected = frame[ROW_OFFSET + 5] * 3 if enabled else 0
+    if sites != expected or fit < 0 or fit > emission or (fit > 0) != enabled:
+        raise ValueError("invalid inline fitting sample")
+    return fit, emission - fit
+
+
+def extract(log, spans, *, split=False, sampled=False, fitting=False):
+    if fitting != ("M6_FIT" in log) or (fitting and not sampled):
+        raise ValueError("inconsistent fitting probes")
+    fits = {}
+    if fitting:
+        for line in re.findall(r"M6_FIT ([0-9 ]+)", log):
+            start, elapsed, sites = map(int, line.split())
+            if start in fits:
+                raise ValueError("duplicate fitting record")
+            fits[start] = [elapsed, sites]
     if sampled != ("M6_ROWS" in log) or (sampled and not split):
         raise ValueError("inconsistent row probes")
     samples = {}
@@ -69,8 +89,12 @@ def extract(log, spans, *, split=False, sampled=False):
             if int(start) not in samples:
                 raise ValueError("missing row record")
             values.extend(samples.pop(int(start)))
+        if fitting:
+            if int(start) not in fits:
+                raise ValueError("missing fitting record")
+            values.extend(fits.pop(int(start)))
         frames.append(values)
-    if checkpoints or samples:
+    if checkpoints or samples or fits:
         raise ValueError("checkpoint without a matching frame")
     starts = [f[0] for f in frames]
     if not frames or starts != sorted(starts) or len(spans) != len(ORDER):
@@ -112,7 +136,7 @@ def check_pixels(path, reference, taller):
         raise ValueError(f"changed reference pixels in {path}")
 
 
-def collect(folder, width, previous, raised, text="ascii", split=False, sampled=False):
+def collect(folder, width, previous, raised, text="ascii", split=False, sampled=False, fitting=False, palette=None):
     result = {}
     spans = {}
     for mode in MODES:
@@ -122,10 +146,16 @@ def collect(folder, width, previous, raised, text="ascii", split=False, sampled=
         if log.count("M2E_GRID") != int(mode == "shared") or size != [int(width), 40]:
             raise ValueError("unexpected grid")
         for stage in ("initial", "final"):
-            check_pixels(folder / f"{mode}-{stage}.png", previous[mode][text]["pixels"],
-                         raised and mode != "shared")
+            image = folder / f"{mode}-{stage}.png"
+            expected = previous[mode][text]["pixels"]
+            if palette is not None:
+                import profile_check
+                profile_check.verify(image, expected, palette)
+            else:
+                check_pixels(image, expected, raised and mode != "shared")
         spans[mode] = json.loads(path.with_suffix(".spans").read_text())
-        result[mode] = extract(log, spans[mode], split=split, sampled=sampled)
+        result[mode] = extract(log, spans[mode], split=split, sampled=sampled,
+                               fitting=fitting and mode != "stock")
     check_order(spans)
     return result
 
@@ -140,7 +170,7 @@ def check_order(spans):
             end = times[-1]
 
 
-def stats(burst, *, mixed_width=None, first=False, split=False, sampled=False):
+def stats(burst, *, mixed_width=None, first=False, split=False, sampled=False, fit_enabled=None):
     if len(burst) != COUNT:
         raise ValueError("incomplete burst")
     hits = {None: 40, "80": 640, "160": 1360}[mixed_width]
@@ -156,6 +186,10 @@ def stats(burst, *, mixed_width=None, first=False, split=False, sampled=False):
             if not split or not mixed_width:
                 raise ValueError("row sampling requires split mixed frames")
             row_times(frame)
+            if fit_enabled is not None:
+                fitting_times(frame, fit_enabled)
+            elif len(frame) != FIT_OFFSET:
+                raise ValueError("unexpected fitting data")
         phases = frame[9:ROW_OFFSET] if sampled else frame[9:]
         if split:
             if len(phases) != len(PHASES) or min(phases) < 0 or sum(phases) != frame[0]:
@@ -181,6 +215,7 @@ def tail_components(burst):
 
 
 def report(data):
+    fitting = data.get("fitting", False)
     sampled = data.get("sampled", False)
     split = data.get("split", False)
     mixed = data.get("balanced_mixed", False)
@@ -188,7 +223,8 @@ def report(data):
         raise ValueError("conflicting grid profiles")
     for width in ("80", "160"):
         trials = {m: [stats(b, mixed_width=width if mixed else None, first=i == 0,
-                            split=split, sampled=sampled)
+                            split=split, sampled=sampled,
+                            fit_enabled=(m == "shared") if fitting and m != "stock" else None)
                       for i, b in enumerate(data[width][m])] for m in MODES}
         if any(len(t) != len(ORDER) for t in trials.values()):
             raise ValueError("expected all paired bursts")
@@ -205,12 +241,20 @@ def report(data):
             if sampled:
                 bursts = data[width][mode]
                 tails = [row_times(tail_frame(b)) for b in bursts]
-                sites = {r[-1] for b in bursts for r in b if r is not None}
+                sites = {r[ROW_OFFSET + 6] for b in bursts for r in b if r is not None}
                 print(width, mode, "emission sites", sorted(sites))
                 for label, reduce in (("mean", mean), ("median", median)):
                     print(width, mode, label, "sampled rows at total p95 (us)",
                           *(f"{key}={reduce(col)/1000:.2f}"
                             for key, col in zip(ROW_PHASES, zip(*tails))))
+                if fitting and mode == "shared":
+                    for label, frames in (("warm", [r for b in bursts for r in b[4:] if r]),
+                                          ("total p95", [tail_frame(b) for b in bursts])):
+                        pairs = [fitting_times(r, True) for r in frames]
+                        fit, other = zip(*pairs)
+                        print(width, label, "median us for sampled rows",
+                              f"fit={median(fit)/1000:.2f} other_emission={median(other)/1000:.2f}",
+                              f"median fit share={median(100*f/(f+o) for f, o in pairs):.2f}%")
         for mode, base in [("stock", "stock"), ("disabled", "stock"), ("shared", "stock"), ("shared", "disabled")]:
             names = ("update", "draw", "total") + (PHASES if split else ())
             for phase, name in enumerate(names + (ROW_PHASES if sampled else ())):
@@ -230,13 +274,23 @@ if __name__ == "__main__":
         stock_log = (root / "80/stock-scroll.log").read_bytes()
         split = b"M6_SPLIT" in stock_log
         sampled = b"M6_ROWS" in stock_log
+        fitting = b"M6_FIT" in (root / "80/shared-scroll.log").read_bytes()
         mixed = (root / "balanced-mixed").exists()
         results = Path(__file__).resolve().parents[2] / "benchmarks/results"
         reference = results / "zig-native/balanced" if mixed else results
         previous = json.loads((reference / "dynamic.pending.json").read_text())
         raised = json.loads((root / "height.json").read_text())
-        data = {w: collect(root / w, w, previous[w], raised, "mixed" if mixed else "ascii", split, sampled)
+        palette = None
+        if sys.argv[2:]:
+            if len(sys.argv) != 4 or sys.argv[2] != "--display-palette" or not mixed or raised:
+                raise SystemExit("expected --display-palette FILE for Balanced mixed captures")
+            import profile_check
+            pairs = json.loads(Path(sys.argv[3]).read_text())
+            palette = profile_check.validate([(tuple(a), tuple(b)) for a, b in pairs])
+        data = {w: collect(root / w, w, previous[w], raised, "mixed" if mixed else "ascii",
+                           split, sampled, fitting, palette)
                 for w in ("80", "160")}
+        data["fitting"] = fitting
         data["sampled"] = sampled
         data["split"] = split
         data["match_height"] = raised

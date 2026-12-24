@@ -577,6 +577,46 @@ Its phase rows show median and p95 in ms. The mean and median breakdowns in µs 
 the same total p95 frames as the update profile. Frequent clock reads can
 distort short operations. Use this profile for attribution only.
 
+### Fitting profile and iterator experiment
+
+To measure fitting, prepare both sampled hosts as above. Apply
+`python3 -B integrations/ghostty/fit_probe.py "$ROOT/dyn-full"` to the
+patched checkout only before building. Repeat the Balanced mixed run.
+Its disabled and enabled samples append two fields, inline fitting time
+in ns and the number of cells that entered the fitting segment. This time
+is part of emission. The nested timers increase emission overhead.
+
+For a separate iterator comparison, start with fresh dynamic hosts
+without update, row or fitting probes. After `dynamic_probe.py` apply
+the experimental patch only to the full Zig checkout. The regular build
+does not apply this patch.
+
+```sh
+git -C "$ROOT/dyn-full" apply "$PWD/integrations/ghostty/iterator-experiment.patch"
+# Rebuild both hosts with make ghostty-build before capturing.
+python3 -B integrations/ghostty/scroll.py "$ROOT" "$OUT" --balanced-mixed
+python3 -B integrations/ghostty/dynamic.py "$ROOT" "$DYNAMIC" 1 --balanced
+```
+
+The normal reducer still requires exact RGB hashes. For the December 24
+Display-profile session, use the frozen palette in the Balanced results
+directory. Run the following from the project root. `OLD_DYNAMIC` is the
+original sRGB Balanced capture directory. Use a scratch copy of the results
+directory for new reports.
+
+```sh
+python3 -B integrations/ghostty/scroll_report.py "$OUT" --display-palette "$RESULTS/mixed-display.json"
+python3 -B integrations/ghostty/iterator_report.py "$OLD_DYNAMIC" "$DYNAMIC" "$RESULTS"
+```
+
+The palette can be reproduced with `profile_check.py OLD_ROWS FITTING RESULTS/dynamic.pending.json`
+using the pre-experiment mixed runs. The first two rows of the 80-column
+stock and pre-change enabled captures supply the mixed colors. The dynamic
+check adds ASCII and dense colors separately from 80-column stock alone.
+Only one-to-one mappings with at most one level of change per channel
+are allowed. Unknown colors fail. Every mapped image must match the original
+SHA-256 digest. This is a diagnostic for those profiles only.
+
 ## Go-free Zig experiment
 
 Use a fresh disposable Ghostty checkout at `3b9972e41e7644502d808d324c3ba61697d490cd` for each build. Run from the khmer-font root on macOS arm64 with Xcode and Ghostty’s Zig 0.17.1. Set `HOST` to the checkout, `GHOSTTY_ZIG` to the compiler and `CORPUS` to an editable UTF-8 playground file. The example packages the supplied file both beside the app and inside it. Use only text intended for the package.

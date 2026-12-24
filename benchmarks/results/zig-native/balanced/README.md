@@ -164,3 +164,67 @@ For [#12](https://github.com/hu13/khmer-font/issues/12), compare stock and
 disabled iterator work on identical runs first. Separately isolate enabled
 quad fitting from ordinary glyph emission. Preserve the pixel references
 and remeasure any candidate without the row timers before rollout.
+
+## Inline fitting and iterator experiment
+
+On 2026-12-24 we used the same pinned Ghostty, macOS M4 Pro host,
+release settings and Balanced workloads at `5beb4f7`.
+[Reproduction](../../../../integrations/ghostty/poc.md#fitting-profile-and-iterator-experiment).
+
+The new window captures were tagged Display instead of sRGB. The default
+hash check rejected even the unchanged stock background. RGB changed
+from (40, 44, 52) to (41, 44, 51). We froze a [reversible palette](mixed-display.json)
+before evaluating the iterator. Stock supplied 255 colors and the unchanged
+enabled build added 15. Calibration used only the first two 80-column rows.
+The 160-column images were held out. Every transformed mixed capture
+had to match the original hash. The original references are unchanged.
+This establishes equivalent placement under the recorded palette, not
+byte-identical raw screenshots.
+
+### Fitting
+
+[Raw samples](fitting.pending.json) · [Report](fitting.txt)
+
+All 4,608 inputs matched. Inline fitting accounted for a median 14.24%
+of sampled warm emission time at 80 columns and 14.42% at 160. Across
+eight sampled rows the median fitting times were 13.46 and 23.86 µs.
+The timer covers natural run batching and inline fitting after glyph
+generation, excluding deferred row cleanup. It was zero in disabled
+mode. Nested clock reads distort short intervals. These shares do not
+estimate the speedup from removing fitting. Preserve the approved spacing.
+
+### Iterator candidate
+
+[Experimental patch](../../../../integrations/ghostty/iterator-experiment.patch) ·
+[Scroll samples](iterator.pending.json) · [Scroll report](iterator.txt)
+
+At a font boundary the iterator resolves the next cell before ending the
+current run. The candidate carries that index into the next call within
+the same row. It ignores replacement characters, discarded invisible
+cells and failed runs. No new heap storage is needed. We rebuilt both
+dynamic hosts without update, row or fitting timers for this comparison.
+
+| Columns | Stock p95 ms | Disabled p95 ms | Enabled p95 ms | Disabled vs stock | Enabled vs stock | Enabled vs disabled |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 80 | 1.542 | 1.922 | 2.127 | +8.1% | +30.4% | +9.8% |
+| 160 | 3.965 | 4.372 | 4.563 | +17.6% | +17.8% | +3.0% |
+
+All 4,608 writes matched. These are median burst p95s and median paired
+percentage changes. At 160 columns the earlier disabled vs stock results
+were +7.6% and +21.0%. This candidate falls between those sessions.
+No direct within-session comparison against the prior patched build
+was made. We cannot claim an improvement. Keep the candidate outside
+`prepare.sh`. Disabled exceeded stock by more than 5% in eight of twelve
+160-column pairs. The result does not justify a production change.
+
+[Dynamic samples](iterator-dynamic.pending.json) · [Metrics](iterator-dynamic.csv) ·
+[Additional stock colors](iterator-colors.json)
+
+The single-batch check accounted for all 1,296 stimuli over ASCII, mixed
+and dense text, both widths and all three modes. Scroll, edit and unchanged
+captures matched their initial image. All 18 initial images matched the
+prior references after palette conversion. Stock at 80 columns supplied
+five extra ASCII and 17 extra dense colors. Warm row allocations and
+mapping, placement and natural-size calls were zero. Foreground interaction,
+font changes, selection and full M6 timing remain open under
+[#12](https://github.com/hu13/khmer-font/issues/12).
