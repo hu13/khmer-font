@@ -121,6 +121,8 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 
 **Review follow-up at c08d117.** [Two-sided checks and five redraw trials](../benchmarks/results/guard.md) supersede the earlier one-sided and single-run evidence. Keep the shared path opt-in. Resolve standalone vowels and fallback fidelity under [#25](https://github.com/hu13/khmer-font/issues/25), verify legacy captures under [#23](https://github.com/hu13/khmer-font/issues/23) and isolate the repeated Khmer redraw overhead under [#12](https://github.com/hu13/khmer-font/issues/12). M2e.3 still needs real interaction coverage.
 
+**Mapping reuse at cbe0595.** The [ten-trial comparison](../benchmarks/results/mapping.md) revises the earlier warm-call finding. Repeated translated runs now reuse Go mappings. The cleared 120 × 40 fixture issued no warm calls. The stock-relative ASCII difference still needs investigation under [#12](https://github.com/hu13/khmer-font/issues/12). Keep M2e.4 opt-in pending visual approval and the remaining M6 checks.
+
 **Exit when** both M2d and M2e pass. Then harden the shared placement ABI in M3. The Warp adapter is paused by project decision. A Rust core decision in M6 must retain the same host contract and fixtures.
 
 ## 3. Harden the Go core and Ghostty integration
