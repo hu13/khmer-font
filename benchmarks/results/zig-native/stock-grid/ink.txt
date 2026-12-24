@@ -1,0 +1,15 @@
+classify 10 Khmer digits ns/run 2 2 2 2 1
+single Khmer digit width 14 ns/digit 1 1 1 1 1
+single Khmer digit width 23 ns/digit 1 1 1 1 1
+6 quads stock height 40 ns/run 4 4 4 4 4
+6 quads stock height 21 ns/run 7 7 7 7 7
+6 quads final width 20 ns/run 4 4 4 4 4
+6 quads final width 29 ns/run 8 8 8 8 8
+6 quads final width 38 ns/run 8 8 8 8 8
+6 quads final width 220 ns/run 8 8 8 8 8
+62 quads stock height 40 ns/run 75 64 72 62 74
+62 quads stock height 21 ns/run 116 86 87 91 88
+62 quads final width 20 ns/run 58 45 58 58 58
+62 quads final width 29 ns/run 97 105 105 106 104
+62 quads final width 38 ns/run 103 96 103 92 104
+62 quads final width 220 ns/run 97 97 118 100 164
