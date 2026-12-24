@@ -1,0 +1,56 @@
+const std = @import("std");
+const layout = @import("layout.zig");
+const t = std.testing;
+
+const Fixtures = struct {
+    runs: []const struct {
+        name: []const u8,
+        fits: bool,
+        points: []const struct { codepoint: u32, cluster: u32 },
+        positions: []const struct { x: f64 },
+        advances: []const struct { width: f64 },
+        indices: []const usize,
+        cols: u16,
+        cell: f64,
+        side: u8,
+        expected: ?[]const f64,
+    },
+    rows: []const struct { height: u32, baseline: u32, ascent: f64, descent: f64, em: f64, expected: ?[2]u32 },
+    padding: []const struct { start: u16, end: u16, side: u8, cursor: ?usize, selection: ?[2]u16, expected: u8 },
+    anchors: []const struct { text: []const u8, offsets: []const u32, expected: []const u32 },
+};
+
+test "shared placement fixtures match the live Zig rules" {
+    const parsed = try std.json.parseFromSlice(Fixtures, t.allocator, @embedFile("placement.json"), .{});
+    defer parsed.deinit();
+    const data = parsed.value;
+    for (data.runs) |r| {
+        errdefer std.debug.print("fixture {s}\n", .{r.name});
+        try t.expectEqual(r.fits, layout.fitsRun(r.positions, r.advances, r.cell, r.cols));
+        const origin = layout.phraseOrigin(r.positions, r.advances, r.indices, r.points, r.cell, r.cols, @enumFromInt(r.side));
+        if (r.expected) |expected| {
+            try t.expect(origin != null);
+            var pen: layout.PhrasePen = .{ .shift = origin.? };
+            for (r.positions, r.advances, r.indices, expected) |p, a, i, x| {
+                try t.expectEqual(x, pen.step(p.x, a.width, r.points[i].codepoint == ' ', r.cell));
+            }
+        } else try t.expect(origin == null);
+    }
+    for (data.rows) |r| {
+        const pad = layout.rowPadding(r.height, r.baseline, r.ascent, r.descent, r.em);
+        if (r.expected) |e| {
+            try t.expect(pad != null);
+            try t.expectEqual(e, [2]u32{ pad.?.top, pad.?.bottom });
+        } else try t.expect(pad == null);
+    }
+    for (data.padding) |p| {
+        try t.expectEqual(p.expected, @intFromEnum(layout.availablePadding(p.start, p.end, @enumFromInt(p.side), p.cursor, p.selection)));
+    }
+    for (data.anchors) |a| {
+        var run: layout.Run = .{};
+        var iter = (try std.unicode.Utf8View.init(a.text)).iterator();
+        while (iter.nextCodepoint()) |cp| try t.expect(run.append(cp, a.offsets[run.count]));
+        _ = try run.map(a.offsets[run.count]);
+        try t.expectEqualSlices(u32, a.expected, run.columns[0..run.count]);
+    }
+}

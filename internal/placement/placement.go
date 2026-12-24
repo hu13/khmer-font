@@ -1,0 +1,147 @@
+// Package placement prototypes shared terminal geometry against the Zig adapter.
+// All distances are run-relative device pixels unless identified as columns.
+package placement
+
+import (
+	"math"
+	"unicode/utf8"
+
+	"khmer-font/engine"
+)
+
+const MaxScalars = 256
+
+type Scalar struct{ Codepoint, Cluster uint32 }
+type Glyph struct {
+	X, Advance float64
+	Source     uint32 // scalar index, independent of glyph order
+}
+
+// MapInto preserves source offsets. False leaves dst untouched and requests
+// native fallback. Each scalar needs one slot, excluding the final column.
+func MapInto(text []byte, offsets []uint32, dst []Scalar) bool {
+	if len(offsets) < 2 || len(offsets) > MaxScalars+1 || len(dst) < len(offsets)-1 {
+		return false
+	}
+	var spans [MaxScalars]engine.Cluster
+	n, err := engine.LayoutInto(text, offsets, spans[:])
+	if err != nil {
+		return false
+	}
+	for i, pos, j := 0, 0, 0; pos < len(text); i++ {
+		cp, size := utf8.DecodeRune(text[pos:])
+		col := offsets[i]
+		for j < n && spans[j].ByteEnd <= uint32(pos) {
+			j++
+		}
+		if j < n && spans[j].ByteStart <= uint32(pos) && spans[j].CellEnd > spans[j].CellStart {
+			col = spans[j].CellStart
+		}
+		dst[i] = Scalar{uint32(cp), col}
+		pos += size
+	}
+	return true
+}
+
+type Padding uint8
+
+const (
+	None Padding = iota
+	Before
+	After
+)
+
+// AvailablePadding checks the run [start,end) and its reserved blank cells.
+// Cursor and ordered selection endpoints are inclusive.
+func AvailablePadding(start, end uint16, side Padding, cursor *uint16, selection *[2]uint16) Padding {
+	if end <= start || (side != Before && side != After) {
+		return None
+	}
+	left, right := int(start), int(end)
+	if side == Before {
+		left = max(0, left-2)
+	} else {
+		right++
+	}
+	if cursor != nil && int(*cursor) >= left && int(*cursor) < right {
+		return None
+	}
+	if selection != nil && int(selection[0]) < right && int(selection[1]) >= left {
+		return None
+	}
+	return side
+}
+
+// RowPadding returns extra top and bottom pixels. Baseline is measured from
+// the bottom of the host cell.
+func RowPadding(height, baseline uint32, ascent, descent, em float64) (uint32, uint32, bool) {
+	if height == 0 || height > 32767 || baseline > height || !(em > 0 && em <= 4096 && ascent > 0 && descent >= 0 && ascent <= 4*em && descent <= 4*em) {
+		return 0, 0, false
+	}
+	margin := math.Ceil(em/9) + 1
+	top := uint32(max(0, math.Ceil(ascent)+margin-float64(height-baseline)))
+	bottom := uint32(max(0, math.Ceil(descent)+margin-float64(baseline)))
+	if height+top+bottom > 32767 {
+		return 0, 0, false
+	}
+	return top, bottom, true
+}
+
+// PlaceInto applies automatic phrase placement. Validate the entire run before
+// writing one origin per glyph. False leaves dst untouched for native fallback.
+func PlaceInto(points []Scalar, glyphs []Glyph, cell float64, cols uint16, side Padding, dst []float64) bool {
+	room := cell * float64(cols)
+	if len(points) == 0 || len(points) > MaxScalars || len(glyphs) == 0 || len(dst) < len(glyphs) || side > After || !(room > 0 && room <= 32767) {
+		return false
+	}
+	limit := math.Floor(cell * 0.75)
+	shift, excess := 0.0, 0.0
+	spaces := 0
+	for _, g := range glyphs {
+		if g.Source >= uint32(len(points)) || !(g.Advance >= 0 && g.Advance <= math.MaxFloat64) {
+			return false
+		}
+		x, w := g.X+shift, g.Advance
+		if points[g.Source].Codepoint == ' ' {
+			spaces++
+			w = cell
+			shift += cell - g.Advance
+		}
+		if !(x >= 0 && x+w <= room+limit) {
+			return false
+		}
+		excess = max(excess, x+w-room)
+	}
+	shift = 0
+	if excess > 0 {
+		first, last := points[0], points[len(points)-1]
+		if (first.Codepoint >= 0x17e0 && first.Codepoint <= 0x17e9) || last.Codepoint == ' ' || side == None || spaces > 1 || math.Ceil(excess) > limit || (spaces == 0 && first.Cluster == last.Cluster) {
+			return false
+		}
+		if side == Before {
+			shift = -math.Ceil(excess)
+		}
+	}
+	for i, g := range glyphs {
+		dst[i] = g.X + shift
+		if points[g.Source].Codepoint == ' ' {
+			shift += cell - g.Advance
+		}
+	}
+	return true
+}
+
+// FitsRun reports whether unadjusted native advances fit the host grid.
+// Use this for natural mode without phrase spacing or borrowed padding.
+func FitsRun(glyphs []Glyph, cell float64, cols uint16) bool {
+	room := cell * float64(cols)
+	if len(glyphs) == 0 || !(room > 0 && room <= 32767) {
+		return false
+	}
+	for _, g := range glyphs {
+		if !(g.X >= 0 && g.Advance >= 0 && g.X+g.Advance <= room) {
+			return false
+		}
+	}
+	return true
+}
