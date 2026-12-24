@@ -1,0 +1,14 @@
+Zig reference with output
+in bounds ns/run 150 150 147 147 147
+single word ns/run 156 154 155 152 155
+two words ns/run 157 158 159 160 157
+trailing blank ns/run 140 142 141 141 140
+no room ns/run 86 84 86 86 86
+too wide ns/run 84 84 86 86 85
+Zig packing + C + Go with output
+in bounds ns/run 155 155 154 155 155
+single word ns/run 164 161 160 158 156
+two words ns/run 155 153 159 156 157
+trailing blank ns/run 164 156 159 160 159
+no room ns/run 152 140 134 134 137
+too wide ns/run 139 142 138 147 138

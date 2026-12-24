@@ -1,0 +1,94 @@
+[
+  {
+    "word": [
+      0,
+      14,
+      139,
+      52
+    ],
+    "bar": [
+      137,
+      6,
+      141,
+      40
+    ],
+    "unpadded": [
+      0,
+      14,
+      137,
+      52
+    ],
+    "shared_pixels": 5,
+    "bar_changed": true,
+    "composite_matches": false
+  },
+  {
+    "word": [
+      0,
+      14,
+      139,
+      52
+    ],
+    "bar": [
+      137,
+      6,
+      141,
+      40
+    ],
+    "unpadded": [
+      0,
+      14,
+      137,
+      52
+    ],
+    "shared_pixels": 5,
+    "bar_changed": true,
+    "composite_matches": false
+  },
+  {
+    "word": [
+      0,
+      14,
+      139,
+      52
+    ],
+    "bar": [
+      137,
+      6,
+      141,
+      40
+    ],
+    "unpadded": [
+      0,
+      14,
+      137,
+      52
+    ],
+    "shared_pixels": 5,
+    "bar_changed": false,
+    "composite_matches": false
+  },
+  {
+    "word": [
+      0,
+      14,
+      139,
+      52
+    ],
+    "bar": [
+      135,
+      6,
+      144,
+      40
+    ],
+    "unpadded": [
+      0,
+      14,
+      137,
+      52
+    ],
+    "shared_pixels": 1,
+    "bar_changed": true,
+    "composite_matches": false
+  }
+]

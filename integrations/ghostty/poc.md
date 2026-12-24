@@ -231,3 +231,41 @@ The interaction fixture includes two leading spaces, column zero, a single leadi
 These measurements cover two launches per size before the digit alignment guard. They check spacing and repeatability. The [interaction issue](https://github.com/hu13/khmer-font/issues/19) stays open for live drag selection, movement through the word itself and precise copy. Selection interval tests cover the eligibility rule only.
 
 The [old cursor frame](evidence/cursor-before.png) and [new cursor fixture](evidence/cursor-18.png) show the distant-cursor and column-zero cases. In the final build moving only the hidden cursor to column 35 and back preserved every pixel. The occupied vertical bar control retained the old fallback pixels. All four 18 pt regular corpus pages also matched 8c3b33a after excluding digit-led overflow from the new three-quarter-cell rule. This preserves the old appearance of sample 34.
+
+## Reproduce shared placement
+
+[Measurements, acceptance gaps and raw samples](../../benchmarks/results/m2e.md). Use three separate pinned worktrees as in the build instructions above. Set `BASE_APP` to the stock executable, `REF_APP` to the original patched executable built without KHMER_SHARED and `HOST` to the clean third tree. Use the same pinned corpus and a fresh output directory.
+
+```sh
+export HOST GHOSTTY_ZIG BASE_APP REF_APP KTE_CORPUS
+KHMER_SHARED=1 make ghostty-prepare
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build
+export PATCHED_APP="$HOST/$exe" REPEATS=2
+make verify
+make -s bench-native
+python3 -B -m unittest discover -s integrations/ghostty
+make ghostty-smoke
+make ghostty-natural CAPTURES=bin/live/controls
+python3 integrations/ghostty/compare_pixels.py bin/live/controls/baseline bin/live/controls/off
+for target in rows ink; do
+    make ghostty-"$target" PATCHED_APP="$REF_APP" CAPTURES="bin/live/ref-$target"
+    make ghostty-"$target" CAPTURES="bin/live/shared-$target"
+    python3 integrations/ghostty/compare_pixels.py "bin/live/ref-$target/run0-" "bin/live/shared-$target/run0-"
+done
+make ghostty-interaction CAPTURES=bin/live/shared-interaction
+for size in 18 24 32; do
+    make ghostty-horizontal POINTS="$size" CAPTURES="bin/live/styles-$size"
+done
+```
+
+For diagnostic builds only, prepare two more disposable worktrees. Leave `STOCK` clean and run `KHMER_SHARED=1 make ghostty-prepare HOST="$PROBE"` on the second one. These test binaries instrument the render loop and replace the app's private selection pasteboard. Never distribute them.
+
+```sh
+for tree in "$STOCK" "$PROBE"; do
+    python3 integrations/ghostty/instrument.py "$tree"
+    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+done
+python3 -B integrations/ghostty/measure.py "$STOCK/$exe" "$PROBE/$exe" bin/live/frames
+```
+
+Rollback by launching the existing reference build or preparing a new clean tree with `KHMER_SHARED=0`. Unset `KHMER_POC` for stock rendering in either build. The candidate changes only row arithmetic and post-shaping placement. Cursor eligibility and pre-cache mapping still use the reference adapter. No native placement calls are added to cache hits.

@@ -113,9 +113,11 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 [Issue #26](https://github.com/hu13/khmer-font/issues/26) tracks the extraction. The production candidate stays on the Zig reference while M2d is open. Start shared fixtures, the Go implementation and isolated native cost measurements in parallel. Reconcile any new M2d behavior before switching the host. Keep M2d and M2e independently verifiable.
 
 - [x] **M2e.1 — Reference parity.** [Verified at 9579c9b](../benchmarks/results/placement-go.md). Pin the rules at 166392b. Replay samples 1, 6, 14 and 34, selection endpoints, cursor boundaries, table limits and row metrics in Go and the existing Zig implementation. Check source anchors separately from visual placement. Benchmark reused buffers and assert zero allocations.
-- [ ] **M2e.2 — Native boundary.** Prototype a batched call per eligible shaped run on a cache miss and one metrics call per grid. Include buffer preparation and the Go transition in native timings. Verify header compatibility, count and error semantics, untouched output on fallback, and parity across Go, C and Zig. Keep the names and layouts provisional until measurements pass [#12](https://github.com/hu13/khmer-font/issues/12).
+- [x] **M2e.2 — Native boundary.** [Prototype verified at 80dc6d7](../benchmarks/results/m2e.md). Prototype a batched call per eligible shaped run on a cache miss and one metrics call per grid. Include buffer preparation and the Go transition in native timings. Verify header compatibility, count and error semantics, untouched output on fallback, and parity across Go, C and Zig. Keep the names and layouts provisional until measurements pass [#12](https://github.com/hu13/khmer-font/issues/12).
 - [ ] **M2e.3 — Geometry.** Preserve the original byte and column ranges alongside glyph origins and source scalar indices. Verify cell-to-glyph and glyph-to-cell queries with reordered glyphs, combining marks and shared columns. Validate real clicks, selection and copy under [#19](https://github.com/hu13/khmer-font/issues/19) and [#25](https://github.com/hu13/khmer-font/issues/25). Do not infer painted bounds from advances.
 - [ ] **M2e.4 — Ghostty cutover.** After M2d passes, compare a clean build against the pinned Zig implementation, stock and disabled controls. Repeat ghostty-smoke, ghostty-rows, ghostty-interaction and ghostty-horizontal. Require identical decoded pixels for the four corpus pages and unchanged cursor and copy results. Keep disabled and ASCII paths free of new calls and allocations. Record warm and cold calls, frame p95 and rollback instructions before removing duplicate Zig policy.
+
+**Candidate status at 80dc6d7.** [The live comparisons](../benchmarks/results/m2e.md) passed on all four corpus pages and the disabled control. Logical geometry, full-word selection, private copy and resize passed. The occupied bar changes pixels in both builds. M2e.3 remains open for edge targets and intersecting selections. M2e.4 remains opt-in pending M2d. Correct [#25](https://github.com/hu13/khmer-font/issues/25) on the reference, update the corresponding fixtures, then repeat against that reviewed baseline before retiring the Zig rules. Preserve the old captures as regression controls.
 
 **Exit when** both M2d and M2e pass. Only then harden the shared placement ABI in M3 and start the Warp adapter. A Rust core decision in M6 must retain the same host contract and fixtures.
 
@@ -123,6 +125,7 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 
 Follow the [Go core build architecture](go-core-build-architecture.md) for package boundaries, buffer ownership and native build checks.
 
+- [ ] Harden shared placement, grid metrics and logical source queries from M2e as engine policy. Recheck native costs before freezing the provisional header.
 - [ ] Complete the [Go contract](architecture.md#proposed-go-contract) in `engine/`. Share segmentation rules with the CLI while keeping the generated font table, screen model and PTY out of the archive.
 - [ ] Repeat the phase 0 segmentation comparison with the extracted Go engine and record any changes from the legacy implementation.
 - [ ] Run shared fixtures and fuzz invalid UTF-8, offset arrays, buffer lengths and long combining sequences. Verify concurrent calls with `go test -race ./engine`.
@@ -142,6 +145,7 @@ go test ./engine -run '^$' -bench . -benchmem -count 10
 ## 4. Verify Warp as the second host
 
 - [ ] Reproduce the [Warp baseline](https://github.com/hu13/warp/commit/f0c8b7f723b799b1939508d8784fbb32243638e4) before patching. Check [Warp licensing](https://github.com/hu13/warp/blob/f0c8b7f723b799b1939508d8784fbb32243638e4/README.md#licensing) and file notices before redistributing changes. The README distinguishes the MIT UI framework from the AGPLv3 application. Keep host patches separate from the engine and document applicable distribution terms. If patch publication is unresolved, share only original reproduction instructions and revision references.
+- [ ] Reuse the M2e placement and row calls with original scalar indices and host grid columns. Replay both forward and reverse geometry fixtures before connecting the painter.
 - [ ] Trace `app/src/terminal/grid_renderer.rs` through `AttributedStringBuilder`, its character-to-cell map and `layout_line`. Confirm which units the host uses before converting indices.
 - [ ] Connect the Rust wrapper to the tested archive and replay the Ghostty fixtures in Warp behind a disabled-by-default switch. Check whether fallback font selection, cursor styling or per-cell rendering breaks the group.
 - [ ] Test both `render_grid_with_ligatures` and `render_grid_without_ligatures`. Preserve secret redaction and the original ASCII path.

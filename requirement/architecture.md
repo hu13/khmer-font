@@ -24,7 +24,15 @@ A cluster is a group the adapter should keep together when building a shaping ru
 2. On a cache miss, the host shapes the original text and normalizes native indices to Unicode scalar offsets. The proposed placement call consumes positions, advances, scalar references, mapped columns, cell width and available padding. It returns caller-owned positions in run-relative device pixels or a whole-run fallback. Preserve glyph order, including repeated and nonmonotonic source indices. No per-glyph foreign calls.
 3. At grid creation, the host measures the actual fallback fonts and styles. Shared arithmetic determines additional top and bottom padding. Keep the fixed grid distinct from LineStep, which applies to variable line placement after wrapping.
 
-The host retains glyph IDs, vertical offsets, ink bounds, hit testing, font and cache lifetimes, rendering and grid mutations. Keep source mappings alongside visual positions so several glyphs can map to one cluster and a cluster can span several cells. A later shared query API must be tested in both directions before claiming interaction parity. Keep the 256-scalar limit independent of glyph count. Overflow or unsupported runs must retain the original host layout.
+The host retains glyph IDs, vertical offsets, ink bounds, hit testing, font and cache lifetimes, rendering and grid mutations. Keep source mappings alongside visual positions so several glyphs can map to one cluster and a cluster can span several cells. Keep logical span queries separate from measured ink and edge hit testing. Keep the 256-scalar limit independent of glyph count. Overflow or unsupported runs must retain the original host layout.
+
+### Provisional M2e interface
+
+At [80dc6d7](../benchmarks/results/m2e.md) the internal Go placement package backs [the experimental C functions](../include/khmer.h). The opt-in Ghostty patch calls `khmer_row_metrics_v1` per grid and `khmer_place_v1` on eligible cache misses. Both natural and automatic modes return run-relative x origins. Keep native positions on rejection and ignore all scratch values on internal failure. The current adapter has separate limits of 256 scalars and 512 glyphs. Oversize input retains host placement intact.
+
+Hosts may retain a `khmer_sources_v1` table built from original UTF-8 and offsets. Look up each glyph's source scalar in the table for its full logical cluster span. Use `khmer_glyphs_at_v1` to obtain all matching draw indices, including repeated and reordered marks. Neither function needs to run during drawing. They describe logical cells, so measured overhang into an adjacent cell still requires a host decision under [#25](https://github.com/hu13/khmer-font/issues/25).
+
+The pre-cache `khmer_available_padding_v1` export supports parity checks. Ghostty still evaluates the guard locally because an extra transition would also affect warm draws. Consider batching that decision with mapping after [#12](https://github.com/hu13/khmer-font/issues/12). The reference adapter remains available until M2d passes.
 
 ## Proposed additions
 
