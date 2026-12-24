@@ -2,9 +2,17 @@
 
 [Build plan](build-plan.md) · [Fork tracker #28](https://github.com/hu13/khmer-font/issues/28) · [Ghostty issue #5637](https://github.com/ghostty-org/ghostty/issues/5637) · [Khmer report #14696](https://github.com/ghostty-org/ghostty/discussions/14696)
 
-**First deliverable** — A regression test that fails in unmodified Ghostty, plus the smallest native Zig change that makes it pass. A Khmer reader should be able to verify the corrected text. A Ghostty reviewer should be able to reproduce the bug without installing Go, our CLI or a patched font.
+**First deliverable** — A regression test that fails in unmodified Ghostty, plus the smallest native Zig change that makes it pass. A Ghostty reviewer should be able to reproduce the bug without installing Go, our CLI or a patched font.
 
 **Status on 2026-12-24** — Evidence gathering. No upstream design agreement, vouch or PR is assumed. The first decision is whether an existing Ghostty shaping path can fix one visible defect while retaining the terminal grid.
+
+## Native Khmer review
+
+The project owner is a native Khmer speaker and serves as the primary reviewer for Khmer legibility. A second reader is optional. When reporting results upstream, identify this as project-owner review.
+
+The owner flagged the clipped right stroke of [៣](../benchmarks/results/digits.md) and the uneven spacing in [row 007](../benchmarks/results/dense-spacing.md). The earlier [M6 approval](build-plan.md#6-decide-whether-to-keep-go) covers the original 8 pt captures only. The revised mixed and dense captures and the future native Zig candidate still need explicit review.
+
+For each comparison, record the tested commit, text, font, size, capture links and the owner's verdict on legibility, mark attachment and spacing. Keep automated geometry checks separate from that verdict.
 
 ## Relationship to the build plan
 
@@ -27,7 +35,7 @@ Start from [Ghostty 3b9972e41e76](https://github.com/ghostty-org/ghostty/tree/3b
 printf '%s\n' 'សក្តានុពល|' 'សក្តានុពល ' '      |' 'Aក្រB' 'ខ្ញុំ' 'ដំណើរ'
 ```
 
-- [ ] Measure the bar column using a cursor position report. Adjust the spaces in the bar-only control if the host reserves a different width. Compare the entire bar cell and the word alone, including both bearings. Repeat with a left guard. Confirm the result with a Khmer reader.
+- [ ] Measure the bar column using a cursor position report. Adjust the spaces in the bar-only control if the host reserves a different width. Compare the entire bar cell and the word alone, including both bearings. Repeat with a left guard. Record the project owner’s [native Khmer review](#native-khmer-review).
 - [ ] Trace only fixture data through UTF-8, grid cells, resolved face, run boundaries, glyph indices, advances, offsets and final painted bounds. Identify the first stage that diverges. Repeat with programming ligatures disabled and one other Khmer-capable font.
 - [ ] Retain the failing case and one passing control. If these inputs pass, reduce another case from [the Khmer report](https://github.com/ghostty-org/ghostty/discussions/14696). If only our fork fails, fix it here and stop the upstream proposal.
 
