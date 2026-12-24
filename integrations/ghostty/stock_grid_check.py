@@ -69,8 +69,10 @@ def check(out):
         if not any(len(s.split()) == 3 for s in strokes):
             raise ValueError(f"missing digit strokes at {row}, {col}")
     with Image.open(out / "shared-review.png") as image:
-        review = image.convert("L")
+        review_rgb = image.convert("RGB")
+        review = review_rgb.convert("L")
     bases = []
+    base_pixels = set()
     for row in range(len(review_rows())):
         if row == 7:
             continue
@@ -85,8 +87,11 @@ def check(out):
             if ink is None:
                 raise ValueError(f"missing base at {row}")
             bases.append((ink[1], ink[3]))
+            base_pixels.add(review_rgb.crop((2*w, row*h, 3*w, (row+1)*h)).tobytes())
     if len(set(bases)) != 1:
         raise ValueError(f"base height or baseline changed: {bases}")
+    if len(base_pixels) != 1:
+        raise ValueError("base pixels changed with adjacent Khmer stack")
     results["base_vertical_bounds"] = bases
     (out / "grid.json").write_text(json.dumps(results, indent=2) + "\n")
     print("15 pt cell pixels", w, h)

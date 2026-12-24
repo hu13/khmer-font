@@ -1,0 +1,15 @@
+four faces lookup 0 ps/run 630 650 640 640 650
+four faces lookup 3 ps/run 1530 1580 1530 1530 1530
+four faces lookup 4 ps/run 1270 1270 1290 1290 1290
+stock grid size and baseline ps/grid 1250 1200 1190 1200 1200
+classify 10 Khmer digits ns/run 1 1 1 1 1
+single Khmer digit width 14 ns/digit 1 1 1 1 1
+single Khmer digit width 23 ns/digit 1 1 1 1 1
+6 quads final width 20 ns/run 4 4 4 4 4
+6 quads final width 29 ns/run 7 8 8 7 7
+6 quads final width 38 ns/run 7 7 7 7 7
+6 quads final width 220 ns/run 7 7 7 8 8
+62 quads final width 20 ns/run 57 45 49 44 49
+62 quads final width 29 ns/run 89 98 101 101 102
+62 quads final width 38 ns/run 103 91 96 95 101
+62 quads final width 220 ns/run 104 92 102 92 101
