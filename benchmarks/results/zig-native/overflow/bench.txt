@@ -1,0 +1,2 @@
+80 columns mark and resolve ns/row 271 269 271 256 253
+160 columns mark and resolve ns/row 539 528 538 527 529

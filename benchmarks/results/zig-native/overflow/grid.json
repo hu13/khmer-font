@@ -1,0 +1,132 @@
+{
+  "stock-ascii": [
+    [
+      1440,
+      1600
+    ],
+    "0a459e0ff3dac7a3d36aeedcb7335a5bef266ed33b042d1a08853322a025e608"
+  ],
+  "stock-mixed": [
+    [
+      1440,
+      1600
+    ],
+    "ca02b018fd4bf0e8e1ef471e8f1ba6d6ac9574810a5a1d64b8b41417a908caf3"
+  ],
+  "stock-review": [
+    [
+      1440,
+      1600
+    ],
+    "b433b86ce319b7dac69dc1ac1c66198ab94cb03a1c931a535b655342f3a09197"
+  ],
+  "stock-return": [
+    [
+      1440,
+      1600
+    ],
+    "0a459e0ff3dac7a3d36aeedcb7335a5bef266ed33b042d1a08853322a025e608"
+  ],
+  "disabled-ascii": [
+    [
+      1440,
+      1600
+    ],
+    "0a459e0ff3dac7a3d36aeedcb7335a5bef266ed33b042d1a08853322a025e608"
+  ],
+  "disabled-mixed": [
+    [
+      1440,
+      1600
+    ],
+    "ca02b018fd4bf0e8e1ef471e8f1ba6d6ac9574810a5a1d64b8b41417a908caf3"
+  ],
+  "disabled-review": [
+    [
+      1440,
+      1600
+    ],
+    "b433b86ce319b7dac69dc1ac1c66198ab94cb03a1c931a535b655342f3a09197"
+  ],
+  "disabled-return": [
+    [
+      1440,
+      1600
+    ],
+    "0a459e0ff3dac7a3d36aeedcb7335a5bef266ed33b042d1a08853322a025e608"
+  ],
+  "shared-ascii": [
+    [
+      1440,
+      1600
+    ],
+    "0a459e0ff3dac7a3d36aeedcb7335a5bef266ed33b042d1a08853322a025e608"
+  ],
+  "shared-mixed": [
+    [
+      1440,
+      1600
+    ],
+    "23f9b4a5bb149aa228a9ec79ae8aad6ebeece35b070400aad63abfb55b1521de"
+  ],
+  "shared-review": [
+    [
+      1440,
+      1600
+    ],
+    "c1174c893b580d2e3ba56af78df42f9de1e30391d887b99a37e971f57b3eae8a"
+  ],
+  "shared-return": [
+    [
+      1440,
+      1600
+    ],
+    "0a459e0ff3dac7a3d36aeedcb7335a5bef266ed33b042d1a08853322a025e608"
+  ],
+  "clear": [
+    39,
+    158,
+    221,
+    201
+  ],
+  "blocked": [
+    39,
+    161,
+    221,
+    199
+  ],
+  "base_vertical_bounds": [
+    [
+      6,
+      21
+    ],
+    [
+      6,
+      21
+    ],
+    [
+      6,
+      21
+    ],
+    [
+      6,
+      21
+    ],
+    [
+      6,
+      21
+    ],
+    [
+      6,
+      21
+    ],
+    [
+      6,
+      21
+    ],
+    [
+      6,
+      21
+    ]
+  ]
+}
