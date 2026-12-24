@@ -4,7 +4,21 @@
 
 **First deliverable** — A regression test that fails in unmodified Ghostty, plus the smallest native Zig change that makes it pass. A Ghostty reviewer should be able to reproduce the bug without installing Go, our CLI or a patched font.
 
-**Status on 2026-12-24** — [@jcollie vouched for @hu13](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20704155). This resolves contributor eligibility. Upstream design and PR scope remain open. The first decision is whether an existing Ghostty shaping path can fix one visible defect while retaining the terminal grid.
+## Z7 checkpoints
+
+**Next action on 2026-12-24** — Reproduce the lower mark in ខ្ញុំ on a clean Ghostty build at default spacing. The [instrumented stock capture](../integrations/ghostty/evidence/stock-khmer-18pt/ghostty-stock-words.png) shows ink in the blank row below. Determine whether the same mark overlaps text when the next row is occupied. A screenshot alone cannot identify the faulty stage.
+
+- [x] **Z7.1 · Vouch and technical explanation.** [@jcollie vouched for @hu13](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20704155). [@vancluever asked about fixed cells and font installation](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20704824). [The owner’s reply and slides](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20705024) explain the native Zig prototype. No maintainer has confirmed the design or patch scope in that thread.
+- [ ] **Z7.2 · Clean reproduction and diagnosis.** Run the [stock checks](#1-prove-the-bug-in-stock-ghostty), retain one failing sample and a passing control, and compare with independent CoreText output. Locate the first difference in the grid, font selection, shaping or drawing. If the behavior only occurs in our harness, fix it downstream.
+- [ ] **Z7.3 · Native regression test and minimal fix.** Add one deterministic test to Ghostty. Record failure on stock, success with the smallest fix and failure again after reverting only the fix. Keep the CLI, Go reference, diagnostic probes and Balanced configuration out of the patch.
+- [ ] **Z7.4 · Candidate validation.** Run the [interaction and performance checks](#4-verify-the-candidate) on the extracted change. Compare uninstrumented ASCII iteration and shaping with stock and profile the disabled path under [#12](https://github.com/hu13/khmer-font/issues/12). Obtain owner review under [#19](https://github.com/hu13/khmer-font/issues/19). For shared code, cover Linux under [#22](https://github.com/hu13/khmer-font/issues/22).
+- [ ] **Z7.5 · Upstream readiness.** Record the maintainer scope decision, actual backend coverage and AI disclosure in [#28](https://github.com/hu13/khmer-font/issues/28). Keep upstream posting and PR submission subject to explicit authorization.
+
+### What the comparison establishes
+
+The CLI [builds a custom font](../internal/cells/build.go) and substitutes display pieces. The native prototype maps clusters and [places shaped glyphs](../bindings/zig/khmer_native.zig) inside Ghostty. It also [scales the Khmer face and adjusts its baseline](../bindings/zig/ink.zig). Both windows on slide 4 of the [shared deck](https://github.com/user-attachments/files/36818221/ghostty-maintainer.pdf) used Khmer MN at 18 pt, 52 columns and 20% extra row height. The smaller glyphs leave more clearance with the same column boundaries. This comparison demonstrates the combined prototype effect. It cannot isolate one positioning fix or establish default-spacing behavior.
+
+The branch review at `328b81a` raised two distinct concerns. The full prototype changes several stages at once, and [background performance](../benchmarks/results/zig-native/balanced/m6/README.md#full-redraw-diagnostics) still needs investigation. Neither blocks a clean reproduction. Keep the upstream work focused on the earliest confirmed divergence.
 
 ## Native Khmer review
 
@@ -29,7 +43,7 @@ The [shared Go engine](architecture.md) remains our independent implementation a
 
 ## 1. Prove the bug in stock Ghostty
 
-Start from [Ghostty 3b9972e41e76](https://github.com/ghostty-org/ghostty/tree/3b9972e41e7644502d808d324c3ba61697d490cd) and record the current upstream main SHA. Repeat on current main if it has moved. Our comparison baseline is [khmer-font 9855ac5](https://github.com/hu13/khmer-font/commit/9855ac5), built on macOS 27.2.1 arm64 with CoreText and Metal. Record the effective font and version, grid size, scale, toolchain, build mode and configuration.
+The pinned host is [Ghostty 3b9972e41e76](https://github.com/ghostty-org/ghostty/tree/3b9972e41e7644502d808d324c3ba61697d490cd). Main was [44d45fd82867](https://github.com/ghostty-org/ghostty/commit/44d45fd828674ec65077366c9aa725a7e4741c71) on 2026-12-24. The only intervening change added hu13 to the vouch registry. Keep existing measurements attributed to the pin. Refresh main before the clean run and record its exact SHA. Record the effective font and version, grid size, scale, toolchain, build mode and configuration.
 
 - [ ] At 18 pt, 2×, Khmer MN and default spacing, print the following rows in a clean terminal. Compare the same text in an independent CoreText line. Use the terminal to determine cell positions and the reference to check glyph attachment.
 
@@ -37,9 +51,12 @@ Start from [Ghostty 3b9972e41e76](https://github.com/ghostty-org/ghostty/tree/3b
 printf '%s\n' 'សក្តានុពល|' 'សក្តានុពល ' '      |' 'Aក្រB' 'ខ្ញុំ' 'ដំណើរ'
 ```
 
+- [ ] Print ខ្ញុំ above a blank row and then above ក្រ in the same column. Compare with the same rows rendered separately. Use a base consonant alone as a control. Record row bounds and any overlap, and check whether the baseline, glyph offsets or fallback face explain the difference.
 - [ ] Measure the bar column using a cursor position report. Adjust the spaces in the bar-only control if the host reserves a different width. Compare the entire bar cell and the word alone, including both bearings. Repeat with a left guard. Record the project owner’s [native Khmer review](#native-khmer-review).
 - [ ] Trace only fixture data through UTF-8, grid cells, resolved face, run boundaries, glyph indices, advances, offsets and final painted bounds. Identify the first stage that diverges. Repeat with programming ligatures disabled and one other Khmer-capable font.
 - [ ] Retain the failing case and one passing control. If these inputs pass, reduce another case from [the Khmer report](https://github.com/ghostty-org/ghostty/discussions/14696). If only our fork fails, fix it here and stop the upstream proposal.
+
+**Default-spacing reproduction, 2026-12-24.** The [stock corpus screenshot](../integrations/ghostty/evidence/stock-khmer-18pt/ghostty-stock-corpus.png) shows crowded marks crossing row boundaries. In the [isolated examples](../integrations/ghostty/evidence/stock-khmer-18pt/ghostty-stock-words.png), the first ខ្ញុំ extends into the blank row below. This adds stock-renderer evidence beyond the earlier prototype-only observations. It does not establish whether shaping, fallback metrics or raster placement is responsible. Use [corpus.txt](../integrations/ghostty/evidence/stock-khmer-18pt/corpus.txt) or [words.txt](../integrations/ghostty/evidence/stock-khmer-18pt/words.txt) with one blank row above and below. Ghostty `3b9972e41e76`, stock renderer with background and timing instrumentation, macOS 27.2.1 arm64, CoreText/Metal, Khmer MN fallback, 18 pt at 2×, 64 columns, 48 pixels per row, default spacing, user config disabled. Confirm in an uninstrumented build and isolate the first divergence under [#28](https://github.com/hu13/khmer-font/issues/28).
 
 **Why this comes first.** The [initial trace](ghostty-glyph-placement.md#starting-evidence) produced the same origins for ក្រ with mapping and forced fallback. The [bar collision](../benchmarks/results/occupied.md) was measured during prototype development. Neither result proves a stock cluster bug. The [digit](../benchmarks/results/digits.md) and [dense text](../benchmarks/results/dense-spacing.md) cases are regression controls until independently reproduced upstream.
 
@@ -83,7 +100,7 @@ Apply [R1–R7](requirements.md) and the [live checks](build-plan.md#reproduce-i
 
 - [ ] Benchmark every changed hot path. Compare matched release builds of stock, the candidate disabled and enabled. Use a test-only bypass when needed. Keep the Go prototype as a separate comparison. Measure cold and warm cache behavior and invalidation after font, style, scale, text and grid changes.
 - [ ] Follow [M6](build-plan.md#6-decide-whether-to-keep-go) for at least ten interleaved trials per case with ASCII, mixed and dense text, including scrolling, edits, unchanged frames and full redraws. Preserve raw samples, host details, median, p95, cache counts, allocations and native calls in [benchmarks/results](../benchmarks/results/). Require zero extra ASCII allocations and engine calls. Investigate repeatable ASCII regressions above 5% and require a 40-row redraw p95 increase below 2 ms against disabled.
-- [ ] Use background windows for diagnostics. Confirm the approved visual comparisons and perform the foreground acceptance run separately. The prototype’s [mixed](../integrations/ghostty/evidence/hidden-cursor/review.html) and [dense](../integrations/ghostty/evidence/dense-spacing/dense-8pt.png) candidates still need review. Its [scrolling results](../benchmarks/results/scroll.md) leave [#12](https://github.com/hu13/khmer-font/issues/12) open. Collect fresh evidence for the native patch before recommending default behavior.
+- [ ] Use background windows for diagnostics. Confirm the approved visual comparisons and perform the foreground acceptance run separately. The prototype’s [mixed](../integrations/ghostty/evidence/hidden-cursor/review.html) and [dense](../integrations/ghostty/evidence/dense-spacing/dense-8pt.png) candidates still need review. The [Balanced scrolling and redraw measurements](../benchmarks/results/zig-native/balanced/m6/README.md) leave [#12](https://github.com/hu13/khmer-font/issues/12) open. Collect fresh evidence for the native patch before recommending default behavior.
 
 ## 5. Submit and maintain
 

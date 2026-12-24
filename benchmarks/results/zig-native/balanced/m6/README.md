@@ -144,11 +144,32 @@ shape misses or repeated Khmer calls.
 | Dense | +5.39% | +0.086 ms |
 | Occupied | +15.39% | +0.432 ms |
 
-**The absolute overhead was minimal in this background test.** For a
-120 × 40 ASCII redraw, the 14.07% increase over stock amounted to
-**0.195 ms (195 µs)** at p95, about 2.3% of a 120 Hz frame budget
-(8.33 ms). Both figures are medians of within-round comparisons across
-ten rounds. The test did not measure keystroke-to-screen latency.
+For a 120 × 40 ASCII redraw, the median paired p95 increase over stock
+was **0.195 ms (195 µs)**, about 2.3% of a 120 Hz frame budget. The
+median of the ten percentage changes was **14.07%**. Compute each
+statistic separately from the paired rounds. The absolute cost was
+small in this background run, but the relative change warrants investigation.
+
+Reproduce the provisional diagnostics from the repository root with this
+read-only calculation. It creates no acceptance report.
+
+```sh
+PYTHONPATH=integrations/ghostty python3 -B - <<'PY'
+import json
+from decimal import Decimal
+from pathlib import Path
+from redraw_budget import summarize
+
+path = Path("benchmarks/results/zig-native/balanced/m6/redraw.pending.json")
+summary = summarize(json.loads(path.read_text()))
+for case, result in summary["workloads"].items():
+    for control in ("stock", "disabled"):
+        delta = result["deltas"]["shared_vs_" + control]
+        print(case, control, f'{Decimal(delta["paired_ns"])/1000000:+.3f} ms',
+              f'{delta["paired_percent"]:+.2f}%')
+print(summary["problems"])
+PY
+```
 
 All four background deltas versus disabled were below 2 ms. ASCII also
 exceeded the 5% investigation threshold against disabled (+11.62%).
