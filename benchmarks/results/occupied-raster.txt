@@ -1,0 +1,4 @@
+6 quads final width 20 ns/run 4 4 4 4 4
+6 quads final width 29 ns/run 7 7 7 7 7
+62 quads final width 20 ns/run 52 52 52 52 53
+62 quads final width 29 ns/run 99 100 98 99 99

@@ -29,8 +29,13 @@ def fixture(case, dimensions):
         return
     for i in range(100):
         # Alternate the ASCII row marker so the grid changes, reusing Khmer runs.
-        word = {"ascii": "abcdef", "mixed": "abc" + WORD, "dense": WORD}[case]
-        line = str(i % 2) + "  " + word * (11 if case == "mixed" else 19)
+        word, count = {
+            "ascii": ("abcdef", 19),
+            "mixed": ("abc" + WORD, 11),
+            "dense": (WORD, 19),
+            "occupied": (WORD + "|", 16),
+        }[case]
+        line = str(i % 2) + "  " + word * count
         frame = "\033[?2026h\033[H" + "\r\n".join([line] * 40) + "\033[?2026l"
         os.write(1, frame.encode())
         time.sleep(0.025)
@@ -86,12 +91,14 @@ if __name__ == "__main__":
         out = Path(folder)
         out.mkdir()
         report = {}
-        for case in ("selection", "ascii", "mixed", "dense"):
+        for case in ("selection", "ascii", "mixed", "dense", "occupied"):
             for mode, app in (("stock", stock), ("disabled", candidate), ("shared", candidate)):
                 result = measure(app, mode, case, out)
                 report[mode + "-" + case] = result
                 print(mode, case, {k:v for k,v in result.items() if k!="frames"}, flush=True)
                 (out / "report.json").write_text(json.dumps(report, ensure_ascii=False)+"\n")
+                if case != "selection" and result["grid_calls"] != int(mode == "shared"):
+                    raise ValueError("missing or repeated grid instrumentation")
                 if case == "selection":
                     if not result["passed"]:
                         raise ValueError("selection, private copy or resize mismatch")

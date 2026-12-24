@@ -34,6 +34,12 @@ Hosts may retain a `khmer_sources_v1` table built from original UTF-8 and offset
 
 The pre-cache `khmer_available_padding_v1` export supports parity checks. Ghostty still evaluates the guard locally because an extra transition would also affect warm draws. Consider batching that decision with mapping after [#12](https://github.com/hu13/khmer-font/issues/12). The reference adapter remains available until M2d passes.
 
+### Occupied cells
+
+The [sample 6 correction](../benchmarks/results/occupied.md) adds a provisional `KHMER_CONTAINED` policy to automatic placement. An eligible word has no safe padding, has another run on its right, and needs only a small width adjustment. Keep the natural origins until the renderer has all raster bounds. Hosts opting into this policy must fit the quads as one group within the original columns. A host without this capability must request `KHMER_NONE`. The policy participates in the shaping cache key. Intersecting selections and cursors disable the extra eligibility.
+
+The Metal adapter computes bounds from transient grayscale quads, rounds projected sizes to device pixels and uses local texture coordinates for filtered sampling. The grid, glyph atlas, cluster indices and vertical offsets remain unchanged. Skip a partial or decorated batch, an oversized span or a reduction beyond the tested limit. These cases need independent edge evidence before broadening support.
+
 ## Proposed additions
 
 | Path | Responsibility |

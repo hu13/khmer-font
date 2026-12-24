@@ -1,0 +1,21 @@
+goos: darwin
+goarch: arm64
+pkg: khmer-font/internal/placement
+cpu: Apple M4 Pro
+BenchmarkPlacement/phrase-contained-14         	46854025	         5.365 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14         	46178266	         5.313 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14         	43351621	         5.445 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14         	46270260	         5.238 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14         	46224586	         5.290 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14        	24947594	         9.707 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14        	24629593	         9.704 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14        	25078041	         9.572 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14        	23973829	         9.809 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14        	25256066	         9.717 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14   	47766735	         5.012 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14   	45377910	         5.031 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14   	46517640	         5.054 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14   	43831948	         4.981 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14   	48982500	         5.239 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	khmer-font/internal/placement	3.704s

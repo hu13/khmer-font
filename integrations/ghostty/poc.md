@@ -269,3 +269,18 @@ python3 -B integrations/ghostty/measure.py "$STOCK/$exe" "$PROBE/$exe" bin/live/
 ```
 
 Rollback by launching the existing reference build or preparing a new clean tree with `KHMER_SHARED=0`. Unset `KHMER_POC` for stock rendering in either build. The candidate changes only row arithmetic and post-shaping placement. Cursor eligibility and pre-cache mapping still use the reference adapter. No native placement calls are added to cache hits.
+
+## Occupied right edge
+
+Use the [shared placement setup](#reproduce-shared-placement) at 3707caa or later. Both builds need `ink.patch`. The bar test now rejects the original overlap and the intermediate spacing regression. [See the side-by-side captures](evidence/occupied.html) and [measurements](../../benchmarks/results/occupied.md).
+
+```sh
+for size in 18 24 32; do
+    make ghostty-ink POINTS="$size" REPEATS=2 CAPTURES="bin/live/occupied-$size"
+done
+python3 -B -m unittest discover -s integrations/ghostty
+go test ./internal/placement -bench 'Placement/.*contained' -benchmem -count 5 -benchtime=200ms
+zig run -O ReleaseFast -lc bindings/zig/ink_bench.zig
+```
+
+Use fresh instrumented trees for the selection test. The revised fixture uses the first two rows for mixed text and the complete word, then draws the unpadded word followed by a bar on row three. After resizing it selects the last letter, the bar, both cells and the bar in reverse. The probe compares UTF-8 readback with the private selection pasteboard. Run the diagnostic on test content only.
