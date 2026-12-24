@@ -16,6 +16,8 @@ For each comparison, record the tested commit, text, font, size, capture links a
 
 ## Relationship to the build plan
 
+The [native Zig experiment](build-plan.md#native-zig-experiment) measures parity with the prototype. Its complete patch is a diagnostic control. Extract only the smallest demonstrated fix for Ghostty.
+
 | Build milestone | Contribution work | Evidence to carry forward |
 | --- | --- | --- |
 | M1 and M2d | Reproduce a stock defect and locate its first cause | Minimal Unicode fixture, reference rendering and a failing host test |

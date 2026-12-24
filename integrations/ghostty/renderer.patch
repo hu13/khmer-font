@@ -410,7 +410,7 @@ index 8b44ba1af..2cc67ef19 100644
 
 +        // Transform only newly emitted quads. Cached glyphs and the grid stay immutable.
 +        fn fitKhmer(self: *Self, quads: []shaderpkg.CellText, columns: u32) void {
-+            const c = @import("khmer-c");
++            const layout = @import("../font/shaper/khmer_layout.zig");
 +            if (quads.len == 0 or columns == 0) return;
 +            var left: i32 = std.math.maxInt(i32);
 +            var right: i32 = std.math.minInt(i32);
@@ -425,8 +425,8 @@ index 8b44ba1af..2cc67ef19 100644
 +            }
 +            const m = self.grid_metrics;
 +            if (m.cell_width > 32767 / columns or m.cell_height > 32767 or m.cell_baseline > m.cell_height) return;
-+            var fit: c.khmer_fit_t = undefined;
-+            if (c.khmer_fit_v1(left, bottom, right, top, @intCast(columns * m.cell_width), @intCast(m.cell_height), @intCast(m.cell_baseline), &fit) != c.KHMER_OK) return;
++            var fit = layout.fitRaster(left, bottom, right, top, @intCast(columns * m.cell_width),
++                @intCast(m.cell_height), @intCast(m.cell_baseline)) orelse return;
 +            // Avoid crushing narrow cells or moving ink into a large gap.
 +            if (fit.sy < 0.6) return;
 +            if (fit.sx < 0.75 or @abs(fit.dx) > @as(f32, @floatFromInt(m.cell_width)) * 0.5) {

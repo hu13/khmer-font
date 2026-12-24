@@ -14,6 +14,7 @@ Each phase ends with a verifiable result. Check a milestone only when the phase 
 - [ ] [M1 · Reproducible baseline](#1-establish-a-reference) — Go test log, fixtures that detect deliberate failures and unmodified Ghostty captures
 - [ ] [M2 · Live Ghostty POC](#2-first-end-to-end-proof-of-concept-in-ghostty) — All four live checks and a [verified glyph placement correction](ghostty-glyph-placement.md)
 - [ ] [M2e · Shared placement engine](#m2e-shared-placement-engine) — Go, C and Zig parity, unchanged live captures and native call measurements
+- [ ] [Z1–Z7 · Native Zig experiment](#native-zig-experiment) — Go-free Ghostty parity, performance, playground and first upstream candidate
 - [ ] [M3 · Hardened engine](#3-harden-the-go-core-and-ghostty-integration) — Ghostty R1–R7, ABI error tests, race and fuzz results, CLI regression run
 - [ ] [M4 · Warp parity (paused)](#4-verify-warp-as-the-second-host) — Warp R1–R7 with both ligature modes and matching cross-language fixtures
 - [ ] [M5 · Installation](#5-package-and-test-both-integrations) — I1–I7 matrix for each host and target, including offline rebuilds
@@ -130,6 +131,22 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 **ASCII phase investigation at 5d042ed.** The [ten-trial split](../benchmarks/results/ascii-phases.md) measured +4.28% paired total p95 against stock in the shared build. The earlier threshold crossing varied across sessions. Update time rose 6.81%, while isolated archive and Metal controls stayed within the total p95 target. Profile row scanning, shaping and cell rebuilding under [#12](https://github.com/hu13/khmer-font/issues/12) before reconsidering defaults.
 
 **Exit when** both M2d and M2e pass. Then harden the shared placement ABI in M3. The Warp adapter is paused by project decision. A Rust core decision in M6 must retain the same host contract and fixtures.
+
+## Native Zig experiment
+
+**Goal** — Measure whether Ghostty can reproduce the Go-backed result without linking Go. This complements M2e and M6. The historical Zig reference (`KHMER_SHARED=0`) still calls Go for mapping and fitting. It cannot isolate the runtime cost. The new `KHMER_ENGINE=zig` variant retains the same renderer and consumes decoded host scalars directly. Keep the Go engine as the default experimental build and independent test oracle. Stock Ghostty stays unchanged. Warp remains paused.
+
+[Build instructions](../integrations/ghostty/poc.md#go-free-zig-experiment) · [First upstream candidate](ghostty-contribution-plan.md) · [Performance #12](https://github.com/hu13/khmer-font/issues/12) · [Upstream preparation #28](https://github.com/hu13/khmer-font/issues/28)
+
+| Step | Exit evidence |
+| --- | --- |
+| Z1 · Native placement | Reuse the Zig phrase pen, row metrics and ink bounds. Replay automatic, natural, contained and fallback fixtures. |
+| Z2 · Native mapping | Compare Go and Zig output for both coeng forms, orphan marks, join controls, symbols, repeated and wide offsets, translated cache hits and invalid inputs. Preserve host columns. |
+| Z3 · Standalone host | Build a clean pinned Ghostty without the Go archive, C translation or runtime. Check the linked executable and run standalone Zig tests. |
+| Z4 · Parity | Compare all 34 pinned corpus inputs against Go. Check digits, dense rows, trailing marks and 12 redraws. Record differences from both the Go build and approved controls. Complete selection and interaction checks separately. |
+| Z5 · Performance | Compare stock, Go, Zig and each linked-disabled build on matched release settings. Record raw timing, allocations, cache and invocation counts. Separate local Zig invocations from foreign calls. Apply the full [M6 criteria](#6-decide-whether-to-keep-go) before making a default decision. |
+| Z6 · Playground | Provide a separate Apple silicon app and ZIP with editable corpus, verify signing and extraction, and collect the project owner’s visual feedback. |
+| Z7 · Upstream | Reduce a demonstrated stock bug to one native test and minimal fix. Keep the prototype patch stack, debug flags and packaging downstream. |
 
 ## 3. Harden the Go core and Ghostty integration
 

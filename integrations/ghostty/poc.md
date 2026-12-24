@@ -503,3 +503,20 @@ each original row before comparing every original pixel.
 
 Pass a saved `scroll.pending.json` file directly to the reducer to recompute
 timing statistics offline. See [results and limitations](../../benchmarks/results/scroll.md).
+
+## Go-free Zig experiment
+
+Use a fresh disposable Ghostty checkout at `3b9972e41e7644502d808d324c3ba61697d490cd` for each build. Run from the khmer-font root on macOS arm64 with Xcode and Ghostty’s Zig 0.17.1. Set `HOST` to the checkout, `GHOSTTY_ZIG` to the compiler and `CORPUS` to an editable UTF-8 playground file. The example packages the supplied file both beside the app and inside it. Use only text intended for the package.
+
+```sh
+KHMER_ENGINE=zig make ghostty-prepare HOST="$HOST"
+python3 -B integrations/ghostty/playground.py prepare "$HOST"
+make ghostty-build HOST="$HOST" GHOSTTY_ZIG="$GHOSTTY_ZIG"
+mkdir -p bin
+python3 -B integrations/ghostty/playground.py package "$HOST" "$CORPUS" bin/Ghostty-Khmer-Zig
+unzip -tq bin/Ghostty-Khmer-Zig.zip
+```
+
+Omit both playground steps for the ordinary opt-in host. Enable it with `KHMER_POC=1 KHMER_NATURAL=1 KHMER_AUTO_ROWS=1`. The playground alone turns these on at startup and uses a distinct local bundle ID, bundled settings and ad-hoc signature. It is intended for local testing. The default engine remains Go. `KHMER_SHARED=0` selects the older Go-backed reference and cannot be combined with Zig.
+
+Use Zig 0.16 for standalone checks. Run `zig test bindings/zig/khmer_native.zig` without Go. Run `KTE_CORPUS=/path/to/khmer_corpus.json make native` to include the optional pinned corpus in differential tests with the Go archive. For dedicated background diagnostics, use a separate fresh checkout and run `KHMER_ENGINE=zig python3 -B integrations/ghostty/dynamic_probe.py "$HOST" full` in place of preparation. The instrumented counters measure algorithm invocations. Zig makes zero Go calls. Never package an instrumented build.
