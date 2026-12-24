@@ -21,6 +21,27 @@ class PairedScrollTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             stats(burst[:-3] + [None] * 3)
 
+    def test_mixed_counters(self):
+        for width, hits in (("80", 640), ("160", 1360)):
+            warm = [10, 20, 0, 0, hits, 0, 0, 0, 0]
+            cold = warm.copy()
+            cold[2] = 40
+            burst = [cold] + [warm] * (COUNT - 1)
+            self.assertEqual(stats(burst, mixed_width=width, first=True),
+                             [(10, 10), (20, 20), (30, 30)])
+            with self.assertRaises(ValueError):
+                stats(burst, mixed_width=width)
+            for index in range(2, 9):
+                changed = warm.copy()
+                changed[index] += 40
+                with self.assertRaises(ValueError):
+                    stats([cold, changed] + burst[2:], mixed_width=width, first=True)
+
+    def test_balanced_rejects_other_height(self):
+        from scroll import run
+        with self.assertRaises(ValueError):
+            run(None, None, True, balanced_mixed=True)
+
     def test_match_write_and_marker(self):
         spans = [list(range(i * COUNT, (i + 1) * COUNT + 1)) for i in range(len(ORDER))]
         log = "M6_DYNAMIC 1 30 40 66 0 0 40 0 0 0 0\nM2E_PHASE 66 10 20\n"

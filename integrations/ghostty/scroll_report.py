@@ -60,10 +60,10 @@ def check_pixels(path, reference, taller):
                 h.update(rgb.crop((0, y + 8, width, y + 29)).tobytes())
         size, digest = (width, 840), h.hexdigest()
     if [list(size), digest] != reference:
-        raise ValueError(f"changed ASCII pixels in {path}")
+        raise ValueError(f"changed reference pixels in {path}")
 
 
-def collect(folder, width, previous, raised):
+def collect(folder, width, previous, raised, text="ascii"):
     result = {}
     spans = {}
     for mode in MODES:
@@ -73,7 +73,7 @@ def collect(folder, width, previous, raised):
         if log.count("M2E_GRID") != int(mode == "shared") or size != [int(width), 40]:
             raise ValueError("unexpected grid")
         for stage in ("initial", "final"):
-            check_pixels(folder / f"{mode}-{stage}.png", previous[mode]["ascii"]["pixels"],
+            check_pixels(folder / f"{mode}-{stage}.png", previous[mode][text]["pixels"],
                          raised and mode != "shared")
         spans[mode] = json.loads(path.with_suffix(".spans").read_text())
         result[mode] = extract(log, spans[mode])
@@ -91,12 +91,18 @@ def check_order(spans):
             end = times[-1]
 
 
-def stats(burst):
+def stats(burst, *, mixed_width=None, first=False):
     if len(burst) != COUNT:
         raise ValueError("incomplete burst")
-    for frame in burst:
-        if frame is not None and (min(frame[:2]) <= 0 or frame[2:] != [0, 0, 40, 0, 0, 0, 0]):
-            raise ValueError(f"unexpected warm ASCII counters {frame}")
+    hits = {None: 40, "80": 640, "160": 1360}[mixed_width]
+    for i, frame in enumerate(burst):
+        if frame is None:
+            continue
+        # The first mixed scroll may grow non-row renderer buffers. Keep
+        # the sample and report it separately from steady-state updates.
+        allowed = (0, 40) if mixed_width and first and i == 0 else (0,)
+        if min(frame[:2]) <= 0 or frame[2] not in allowed or frame[3:] != [0, hits, 0, 0, 0, 0]:
+            raise ValueError(f"unexpected scroll counters {frame}")
     rows = [(r[0], r[1], r[0] + r[1]) for r in burst[4:] if r is not None]
     if len(rows) < COUNT - 6:
         raise ValueError("too few matched updates")
@@ -104,11 +110,18 @@ def stats(burst):
 
 
 def report(data):
+    mixed = data.get("balanced_mixed", False)
+    if mixed and data.get("match_height"):
+        raise ValueError("conflicting grid profiles")
     for width in ("80", "160"):
-        trials = {m: [stats(b) for b in data[width][m]] for m in MODES}
+        trials = {m: [stats(b, mixed_width=width if mixed else None, first=i == 0)
+                      for i, b in enumerate(data[width][m])] for m in MODES}
         if any(len(t) != len(ORDER) for t in trials.values()):
             raise ValueError("expected all paired bursts")
         for mode in MODES:
+            if mixed:
+                first = data[width][mode][0][0]
+                print(width, mode, "first scroll allocations", first[2] if first else "unmatched")
             print(width, mode, "unmatched", sum(b.count(None) for b in data[width][mode]))
         for mode, base in [("stock", "stock"), ("disabled", "stock"), ("shared", "stock"), ("shared", "disabled")]:
             for phase, name in enumerate(("update", "draw", "total")):
@@ -122,10 +135,14 @@ def report(data):
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     if root.is_dir():
-        previous = json.loads((Path(__file__).resolve().parents[2] / "benchmarks/results/dynamic.pending.json").read_text())
+        mixed = (root / "balanced-mixed").exists()
+        results = Path(__file__).resolve().parents[2] / "benchmarks/results"
+        reference = results / "zig-native/balanced" if mixed else results
+        previous = json.loads((reference / "dynamic.pending.json").read_text())
         raised = json.loads((root / "height.json").read_text())
-        data = {w: collect(root / w, w, previous[w], raised) for w in ("80", "160")}
+        data = {w: collect(root / w, w, previous[w], raised, "mixed" if mixed else "ascii") for w in ("80", "160")}
         data["match_height"] = raised
+        data["balanced_mixed"] = mixed
         (root / "scroll.pending.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
     else:
         data = json.loads(root.read_text())

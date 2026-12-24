@@ -30,3 +30,40 @@ All 1,296 stimuli were accounted for. Warm rows had zero observed allocations an
 | ascii 160 | 1.784 | 1.464 | 0.912 |
 | mixed 160 | 3.671 | 3.929 | 4.673 |
 | dense 160 | 4.351 | 2.064 | 2.246 |
+
+## Interleaved mixed scrolling
+
+On 2026-12-24 we repeated the mixed scroll test on the same host with the
+renderer at `9e2aa94` (merged as `e08825b`) and pinned Ghostty
+`3b9972e41e76`. Both background builds used ReleaseFast and Xcode ReleaseLocal.
+All three modes used Balanced at 8 pt, 2× and 40 rows of 25 pixels.
+[Run the benchmark](../../../../integrations/ghostty/poc.md#interleaved-ascii-scrolling)
+with `--balanced-mixed`. The disabled and enabled runs share the same Zig
+executable. The report calls the enabled mode `shared`.
+
+Each width used all six mode orders twice. Each burst scrolled 64 lines
+20 ms apart. Discard the first four updates per burst for timings.
+The table shows the median across bursts of each burst’s median and p95
+CPU time in ms (update plus draw, excluding GPU execution). Compare
+paired p95s within each round before taking their median percentage change.
+
+[Raw samples](scroll.pending.json) · [Phase breakdown and counts](scroll.txt)
+
+| Columns | Stock | Disabled | Balanced | Paired vs stock | Paired vs disabled |
+| --- | --- | --- | --- | --- | --- |
+| 80 | 1.207 / 2.260 | 1.095 / 2.228 | 1.161 / 2.277 | +5.0% | +0.1% |
+| 160 | 1.703 / 3.553 | 1.796 / 3.769 | 1.867 / 4.012 | +12.5% | +0.7% |
+
+All 4,608 writes matched. Initial and final pixels matched each mode’s
+earlier mixed captures. Each first scroll allocated 40 times outside the
+row path. Subsequent scrolls allocated zero times. Every measured scroll
+had 640 or 1,360 hits respectively, zero misses and zero map, placement
+or natural-size calls. These samples begin after initial shaping.
+
+The large enabled-versus-disabled gap from the single batch did not
+repeat in the paired medians. At 160 columns even disabled exceeded
+stock by 7.6%, with eight of twelve bursts above 5%. Update time dominates.
+Repeat independently and profile the disabled update path before attributing
+the difference to Khmer shaping. Background scheduling, one session and
+pending 8 pt visual review limit this evidence. Foreground runs and the
+remaining M6 workloads are still open in [#12](https://github.com/hu13/khmer-font/issues/12).

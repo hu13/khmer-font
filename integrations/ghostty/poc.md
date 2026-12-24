@@ -501,6 +501,18 @@ timestamps and compares decoded pixels against the dynamic ASCII controls.
 For the taller controls it verifies eight blank lines above and seven below
 each original row before comparing every original pixel.
 
+For [Balanced mixed scrolling](../../benchmarks/results/zig-native/balanced/README.md#interleaved-mixed-scrolling),
+use a root containing the stock diagnostic build in `dyn-stock` and the
+`KHMER_ENGINE=zig KHMER_GRID=stock` diagnostic build in `dyn-full`.
+The runner applies Balanced to all three modes. At 8 pt and 2× it checks
+for 40 rows of 25 pixels. The reducer compares both captures with the
+corresponding Balanced mixed references.
+
+```sh
+python3 -B integrations/ghostty/scroll.py "$ROOT" "$OUT" --balanced-mixed
+python3 -B integrations/ghostty/scroll_report.py "$OUT"
+```
+
 Pass a saved `scroll.pending.json` file directly to the reducer to recompute
 timing statistics offline. See [results and limitations](../../benchmarks/results/scroll.md).
 
