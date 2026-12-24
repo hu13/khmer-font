@@ -97,3 +97,27 @@ class VisualGateTest(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             visual.validate(self.out, self.modes, True)
         self.assertFalse(self.report.exists())
+
+
+class RedrawReviewTest(unittest.TestCase):
+    def test_every_trial_needs_approval(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            refs = folder / "refs"
+            refs.mkdir()
+            out = folder / "run"
+            for i in range(10):
+                (out / str(i)).mkdir(parents=True)
+            (out / "timings.pending.json").write_text("{}")
+            for name in visual.WORKLOADS:
+                (refs / f"stock-{name}.png").touch()
+
+            def digest(path):
+                return (1200, 840), "changed" if path.parent.name == "9" else "approved"
+
+            with patch.dict(os.environ, KHMER_APPROVED_IMAGES=str(refs)), patch.object(
+                visual, "pixels", side_effect=digest
+            ), patch.object(visual, "check_grid"), self.assertRaises(SystemExit):
+                visual.validate(out, [("stock", None)], True, 10)
+            self.assertIn("9/stock-mixed.png differs", (out / "visual.json").read_text())
+            self.assertFalse((out / "report.json").exists())

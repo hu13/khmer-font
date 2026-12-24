@@ -321,11 +321,42 @@ done
 python3 -B integrations/ghostty/measure.py "$STOCK/$exe" "$PROBE/$exe" bin/live/review-redraw --redraw
 ```
 
+### Repeated mapping and redraw budgets
+
+The shared CoreText build keeps the most recent Go mapping inline in each shaper.
+A translated run can reuse it only when every scalar, relative column and the
+exclusive end match. Shape and raster caches stay with Ghostty. The mapping
+does not contain fonts, styles, pixel geometry or glyphs. A different source
+map forces another Go call. The Zig reference still calls Go for each mapping.
+Rebuild the disposable probes after changing the binding.
+
+Use the instrumented builds above. On machines with separate Xcode and command
+line SDKs, select full Xcode only for the Ghostty builds and run the test helper
+under its matching system Swift SDK.
+
+```sh
+KHMER_RAW_SAMPLES=1 make bench-native
+python3 -B integrations/ghostty/corpus.py --auto --edits --repeats 2 \
+    "$BASE_APP" "$PATCHED_APP" "$KTE_CORPUS" bin/live/edits
+KHMER_FULL_MATRIX=1 KHMER_TRIALS=10 python3 -B integrations/ghostty/measure.py \
+    "$STOCK/$exe" "$PROBE/$exe" bin/live/matrix --redraw
+python3 -B integrations/ghostty/redraw_budget.py bin/live/matrix
+```
+
+The edit fixture compares a single write with separate writes for base, coeng
+and subscript, a same-width overwrite and a row scroll. This checks final
+pixels. It does not time those operations. The budget command requires an
+approved redraw report and ten complete trials. It compares paired trial p95s,
+excluding the first five frames in each workload. It checks the 2 ms redraw
+budget against disabled, flags ASCII increases above 5%, and verifies that
+the repeated fixtures actually map and place on cold frames and issue no warm
+calls. It does not certify the rest of M6.
+
 ### Visual acceptance of performance runs
 
 Run either measure.py command above with Pillow available to the Python interpreter used by the fixture and the parent. Allow macOS window capture. The native window title and a separate nonactivating badge identify the rendering mode on borderless windows. The badge lives outside the captured window. Smoke uses its native title. Keep the desktop and display scale fixed.
 
-Each run saves one stable, window-only PNG per workload and mode after its timed loop. The standard suite captures the final selection after resize at 18 pt and ASCII, mixed, dense and occupied rows at 8 pt. The five-trial suite captures the four 8 pt workloads in every trial. It clears the screen inside the first synchronized update of each workload. Earlier mixed and occupied captures retained stale right-edge characters from the previous workload. Treat earlier redraw numbers as historical diagnostics.
+Each run saves one stable, window-only PNG per workload and mode after its timed loop. The standard suite captures the final selection after resize at 18 pt and ASCII, mixed, dense and occupied rows at 8 pt. The redraw suite captures the four 8 pt workloads in every trial. It clears the screen inside the first synchronized update of each workload. Earlier mixed and occupied captures retained stale right-edge characters from the previous workload. Treat earlier redraw numbers as historical diagnostics.
 
 1. Open `review.html` in the output folder. Click images for native size. Inspect every mode at the actual point size. Stock records the expected host behavior. Judge shared Khmer independently for missing or detached marks, clipping, line collisions, bar spacing and correct selection. A matching stock defect is insufficient evidence of shared correctness.
 2. Look at `visual.json` for missing references, changed pixels or grid errors. The harness requires nonempty rows and a clear right margin on 120 × 40 fixtures. Shared rows also require at least one of the two scanlines at every row boundary to be clear above a luminance threshold of 100. Stock can retain its known tight spacing. Transient window thumbnails trigger a retry and two stable captures are required. Missing or unstable captures abort the run. Capture checks cannot establish linguistic correctness.

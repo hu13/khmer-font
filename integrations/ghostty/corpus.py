@@ -56,6 +56,27 @@ def show(source, prefix):
             if page:
                 text = ""
             text += f"\033[{(9, 1, 2, 9)[page]};35H"
+        if os.environ.get("KTE_EDITS") == "1":
+            # Converge on the same pixels by four different input histories.
+            # Pause between writes to force a render of the partial cluster.
+            reset = "\033[?25l\033[2J\033[H"
+            sample = "Aក្រB| " + rows[5]["text"]
+            if page == 0:
+                text = reset + sample
+            elif page == 1:
+                for part in (reset + "Aក", "្"):
+                    os.write(1, part.encode())
+                    time.sleep(.12)
+                text = sample[3:]
+            elif page == 2:
+                os.write(1, (reset + sample.replace("ក", "ខ", 1)).encode())
+                time.sleep(.12)
+                text = "\033[1;2Hក្រ"
+            else:
+                os.write(1, (reset + "\033[2;1H" + sample).encode())
+                time.sleep(.12)
+                text = "\033[1S"
+            text += "\033[9;35H"
         if os.environ.get("KTE_INK") == "1":
             # A real space before a distant sentinel keeps the word in the
             # occupied-neighbour fallback. Compare its painted ink with a bar.
@@ -132,7 +153,7 @@ dlg.querySelector('button').onclick=()=>dlg.close();
 
 
 
-def capture(base, patched, source, out, natural=False, extra_height=0, *, repeats=0, points=18, style="regular", auto=False, family=None, interaction=False, matrix=False, ink=False, borderless=False, neighbours=False, stock_neighbours=False):
+def capture(base, patched, source, out, natural=False, extra_height=0, *, repeats=0, points=18, style="regular", auto=False, family=None, interaction=False, edits=False, matrix=False, ink=False, borderless=False, neighbours=False, stock_neighbours=False):
     if repeats:
         from PIL import Image, ImageChops
     out.mkdir()
@@ -171,6 +192,7 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
         env["KTE_NEIGHBOURS"] = "1" if neighbours else "0"
         env["KTE_INK"] = "1" if ink else "0"
         env["KTE_MATRIX"] = "1" if matrix else "0"
+        env["KTE_EDITS"] = "1" if edits else "0"
         env["KTE_INTERACTION"] = "1" if interaction else "0"
         if auto and mode == "embedded":
             env["KHMER_AUTO_ROWS"] = "1"
@@ -292,7 +314,7 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
             (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
             print(report)
             return
-        if interaction:
+        if interaction or edits:
             for run in range(repeats):
                 with Image.open(out / f"run{run}-0.png") as first:
                     reference = first.convert("RGB")
@@ -300,7 +322,12 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
                     with Image.open(out / f"run{run}-{page}.png") as frame:
                         box = ImageChops.difference(reference, frame.convert("RGB")).getbbox()
                     if box:
-                        raise RuntimeError(f"Cursor changed text on page {page}, bounds {box}")
+                        raise RuntimeError(f"Text changed on page {page}, bounds {box}")
+            if edits:
+                if reference.convert("L").getextrema()[1] < 100:
+                    raise RuntimeError("Empty edit fixture")
+                print("Identical pixels after one write, split coeng, overwrite and scroll")
+                return
             from clearance import interaction_spacing
             report = interaction_spacing(out, points, grid_rows)
             (out / "metrics.json").write_text(json.dumps(report) + "\n")
@@ -359,17 +386,18 @@ if __name__ == "__main__":
         parser.add_argument("--style", choices=("regular", "bold", "italic", "bold-italic", "mixed"), default="regular")
         parser.add_argument("--family", choices=("Khmer MN", "Khmer Sangam MN"))
         probes = parser.add_mutually_exclusive_group()
+        probes.add_argument("--edits", action="store_true")
         probes.add_argument("--interaction", action="store_true")
         probes.add_argument("--stock-neighbours", action="store_true")
         probes.add_argument("--neighbours", action="store_true")
         probes.add_argument("--ink", action="store_true")
         probes.add_argument("--matrix", action="store_true")
         args = parser.parse_args()
-        if (args.interaction or args.matrix or args.ink or args.neighbours or args.stock_neighbours) and not (args.auto and args.repeats):
+        if (args.interaction or args.edits or args.matrix or args.ink or args.neighbours or args.stock_neighbours) and not (args.auto and args.repeats):
             parser.error("live probes require --auto and --repeats")
         if (args.auto or args.family or args.points != 18 or args.style != "regular") and not args.repeats:
             parser.error("live metrics and styles require --repeats")
         if args.auto and args.extra_height:
             parser.error("automatic rows require unmodified height")
         capture(*(p.resolve() for p in args.paths), natural=args.natural or bool(args.repeats), extra_height=args.extra_height,
-                repeats=args.repeats, borderless=args.borderless, neighbours=args.neighbours or args.stock_neighbours, stock_neighbours=args.stock_neighbours, interaction=args.interaction, matrix=args.matrix, ink=args.ink, auto=args.auto, family=args.family, points=args.points, style=args.style)
+                repeats=args.repeats, borderless=args.borderless, neighbours=args.neighbours or args.stock_neighbours, stock_neighbours=args.stock_neighbours, interaction=args.interaction, edits=args.edits, matrix=args.matrix, ink=args.ink, auto=args.auto, family=args.family, points=args.points, style=args.style)

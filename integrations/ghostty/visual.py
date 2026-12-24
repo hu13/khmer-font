@@ -107,7 +107,7 @@ def run_window(args, env, log, helper, title, dimensions, case, mode):
                 app.kill()
 
 
-def validate(out, modes, redraw):
+def validate(out, modes, redraw, trials=5):
     # Only publish report.json after every expected image matches a
     # separately reviewed reference. Never bootstrap goldens from a run.
     approved = os.environ.get("KHMER_APPROVED_IMAGES")
@@ -130,7 +130,7 @@ h3{color:#94dad0;margin-bottom:.4em}p{color:#bdc7d4;font-size:14px}
 </style>
 <h1>Ghostty visual review</h1>
 <p>Open any capture at native size to check Khmer marks, spacing and bar alignment.</p>"""]
-    for trial in range(5 if redraw else 1):
+    for trial in range(trials if redraw else 1):
         folder = out / str(trial) if redraw else out
         for name in cases:
             points = 18 if name == "selection" else 8

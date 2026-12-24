@@ -13,7 +13,7 @@ Each phase ends with a verifiable result. Check a milestone only when the phase 
 - [ ] [M2 · Live Ghostty POC](#2-first-end-to-end-proof-of-concept-in-ghostty) — All four live checks and a [verified glyph placement correction](ghostty-glyph-placement.md)
 - [ ] [M2e · Shared placement engine](#m2e-shared-placement-engine) — Go, C and Zig parity, unchanged live captures and native call measurements
 - [ ] [M3 · Hardened engine](#3-harden-the-go-core-and-ghostty-integration) — Ghostty R1–R7, ABI error tests, race and fuzz results, CLI regression run
-- [ ] [M4 · Warp parity](#4-verify-warp-as-the-second-host) — Warp R1–R7 with both ligature modes and matching cross-language fixtures
+- [ ] [M4 · Warp parity (paused)](#4-verify-warp-as-the-second-host) — Warp R1–R7 with both ligature modes and matching cross-language fixtures
 - [ ] [M5 · Installation](#5-package-and-test-both-integrations) — I1–I7 matrix for each host and target, including offline rebuilds
 - [ ] [M6 · Engine decision](#6-decide-whether-to-keep-go) — Repeatable benchmark results and a decision for each proposed release target
 - [ ] [M7 · Release readiness](#7-decide-whether-to-enable-by-default) — Clean-install, live rendering, rollback and release-candidate verification records
@@ -121,7 +121,7 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 
 **Review follow-up at c08d117.** [Two-sided checks and five redraw trials](../benchmarks/results/guard.md) supersede the earlier one-sided and single-run evidence. Keep the shared path opt-in. Resolve standalone vowels and fallback fidelity under [#25](https://github.com/hu13/khmer-font/issues/25), verify legacy captures under [#23](https://github.com/hu13/khmer-font/issues/23) and isolate the repeated Khmer redraw overhead under [#12](https://github.com/hu13/khmer-font/issues/12). M2e.3 still needs real interaction coverage.
 
-**Exit when** both M2d and M2e pass. Only then harden the shared placement ABI in M3 and start the Warp adapter. A Rust core decision in M6 must retain the same host contract and fixtures.
+**Exit when** both M2d and M2e pass. Then harden the shared placement ABI in M3. The Warp adapter is paused by project decision. A Rust core decision in M6 must retain the same host contract and fixtures.
 
 ## 3. Harden the Go core and Ghostty integration
 
@@ -145,6 +145,8 @@ go test ./engine -run '^$' -bench . -benchmem -count 10
 **Exit when** Ghostty meets R1–R7, the Go CLI still builds independently and the native call can be measured separately from shaping.
 
 ## 4. Verify Warp as the second host
+
+**Paused by project direction on 2026-12-23.** Prioritize the Ghostty Go integration and its M6 comparison. This supersedes the plan to start Warp immediately after M2e. Continue Ghostty packaging and measurement independently. Resume Warp only on explicit request and retain its separate acceptance criteria.
 
 - [ ] Reproduce the [Warp baseline](https://github.com/hu13/warp/commit/f0c8b7f723b799b1939508d8784fbb32243638e4) before patching. Check [Warp licensing](https://github.com/hu13/warp/blob/f0c8b7f723b799b1939508d8784fbb32243638e4/README.md#licensing) and file notices before redistributing changes. The README distinguishes the MIT UI framework from the AGPLv3 application. Keep host patches separate from the engine and document applicable distribution terms. If patch publication is unresolved, share only original reproduction instructions and revision references.
 - [ ] Reuse the M2e placement and row calls with original scalar indices and host grid columns. Replay both forward and reverse geometry fixtures before connecting the painter.

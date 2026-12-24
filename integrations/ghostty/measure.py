@@ -104,7 +104,7 @@ def measure(app, mode, case, out):
             if mode != "shared" or name == "ascii":
                 if any(any(f[1:]) for f in updates):
                     raise ValueError("unexpected calls")
-            elif any(not f[1] or f[2] != f[3] for f in updates):
+            elif not any(f[1] for f in updates) or any(f[2] != f[3] for f in updates):
                 raise ValueError("inconsistent mapping or placement counters")
             times = sorted(f[0] for f in updates[5:])
             result[name] = dict(median_ns=statistics.median(times),
@@ -131,7 +131,10 @@ if __name__ == "__main__":
         if os.environ.get("KHMER_FULL_MATRIX") == "1":
             modes.insert(1, ("disabled", candidate))
         if sys.argv[4:] == ["--redraw"]:
-            for trial in range(5):
+            trials = int(os.environ.get("KHMER_TRIALS", "5"))
+            if trials < 1:
+                raise ValueError("expected a positive trial count")
+            for trial in range(trials):
                 sub = out / str(trial)
                 sub.mkdir()
                 report[trial] = {}
@@ -141,7 +144,7 @@ if __name__ == "__main__":
                     print("Pending visual review", trial, mode, [item["p95_ns"] for item in result.values()], flush=True)
                     (out / "timings.pending.json").write_text(json.dumps(report) + "\n")
                 modes = modes[1:] + modes[:1]
-            visual.validate(out, modes, True)
+            visual.validate(out, modes, True, trials)
             sys.exit(0)
         if sys.argv[4:]:
             raise SystemExit("expected optional --redraw")
@@ -160,8 +163,8 @@ if __name__ == "__main__":
                     if any(any(frame[1:]) for frame in result["frames"]):
                         raise ValueError("unexpected run calls")
                 else:
-                    active = [frame for frame in result["frames"] if frame[1]]
-                    if not active or not active[0][2] or any(frame[2] != frame[3] for frame in active):
+                    active = [frame for frame in result["frames"] if any(frame[1:])]
+                    if not active or not active[0][1] or not active[0][2] or any(frame[2] != frame[3] for frame in active):
                         raise ValueError("placement and eligible cache misses disagree")
                     if any(frame[2] for frame in active[1:]):
                         raise ValueError("warm workload repeated placement")

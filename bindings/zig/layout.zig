@@ -97,6 +97,70 @@ pub const Run = struct {
     }
 };
 
+/// One mapping per shaper. Go segmentation depends only on scalars and
+/// relative source columns (including end), never on font or raster state.
+/// Store no pointers into the terminal, and leave Ghostty's shape cache intact.
+pub const MappingCache = struct {
+    count: usize = 0,
+    groups: usize = 0,
+    points: [Run.limit]u21 = undefined,
+    source: [Run.limit + 1]u32 = undefined,
+    mapped: [Run.limit]u32 = undefined,
+
+    fn matches(self: *const MappingCache, run: *const Run, first: u32) bool {
+        const n = run.count;
+        if (n != self.count or !std.mem.eql(u21, self.points[0..n], run.points[0..n])) return false;
+        for (run.columns[0 .. n + 1], self.source[0 .. n + 1]) |col, relative| {
+            if (col < first or col - first != relative) return false;
+        }
+        return true;
+    }
+
+    pub fn map(self: *MappingCache, run: *Run, end: u32) !usize {
+        const n = run.count;
+        if (n == 0) return 0;
+        const first = run.columns[0];
+        run.columns[n] = end;
+        if (self.matches(run, first)) {
+            for (run.columns[0..n], self.mapped[0..n]) |*col, relative| col.* = first + relative;
+            return self.groups;
+        }
+
+        // Run.map rewrites columns. Stage the key until Go validates it.
+        var source: [Run.limit + 1]u32 = undefined;
+        @memcpy(source[0 .. n + 1], run.columns[0 .. n + 1]);
+        const groups = try run.map(end);
+        @memcpy(self.points[0..n], run.points[0..n]);
+        for (self.source[0 .. n + 1], source[0 .. n + 1]) |*dest, col| dest.* = col - first;
+        for (self.mapped[0..n], run.columns[0..n]) |*dest, col| dest.* = col - first;
+        self.count = n;
+        self.groups = groups;
+        return groups;
+    }
+};
+
+test "mapping reuses translated runs and invalidates text, offsets and end" {
+    const t = std.testing;
+    var cache: MappingCache = .{};
+    var run: Run = .{};
+    for ([_]u21{ 'ក', '្', 'រ' }, [_]u32{ 0, 0, 1 }) |cp, col| try t.expect(run.append(cp, col));
+    try t.expectEqual(1, try cache.map(&run, 2));
+    run.columns[0..4].* = .{ 10, 10, 11, 12 };
+    try t.expect(cache.matches(&run, 10));
+    try t.expectEqual(1, try cache.map(&run, 12));
+    try t.expectEqualSlices(u32, &.{ 10, 10, 10, 12 }, run.columns[0..4]);
+    try t.expect(!cache.matches(&run, 10));
+    run.columns[2] = 11;
+    run.columns[3] = 10;
+    try t.expect(!cache.matches(&run, 10));
+    try t.expectError(error.InvalidOffsets, cache.map(&run, 10));
+    run.columns[3] = 12;
+    try t.expect(cache.matches(&run, 10));
+    run.points[1] = 'ខ';
+    try t.expectEqual(3, try cache.map(&run, 12));
+    try t.expectEqualSlices(u32, &.{ 10, 10, 11, 12 }, run.columns[0..4]);
+}
+
 test "shaper anchors subscripts without moving the next glyph" {
     var run: Run = .{};
     for ([_]u21{ 'A', 'ក', '្', 'រ', 'B' }, [_]u32{ 0, 1, 1, 2, 3 }) |cp, x| {

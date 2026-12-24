@@ -48,3 +48,17 @@
                  const x_offset = pen_x - anchor;
 
                  self.cell_buf.appendAssumeCapacity(.{
+--- a/src/font/shaper/coretext.zig
++++ b/src/font/shaper/coretext.zig
+@@ -40,3 +40,4 @@
+ pub const Shaper = struct {
++    khmer_mapping: @import("khmer_layout.zig").MappingCache = .{},
+     /// The allocated used for the feature list, font cache, and cell buf.
+     alloc: Allocator,
+--- a/src/font/shaper/run.zig
++++ b/src/font/shaper/run.zig
+@@ -409,3 +409,3 @@
+         if (fail) run.columns[count - 1] = end + 1;
+-        const groups = if (bypass) 0 else run.map(end) catch 0;
++        const groups = if (bypass) 0 else self.hooks.shaper.khmer_mapping.map(run, end) catch 0;
+         if (fail) run.columns[count - 1] = saved;
