@@ -1,0 +1,30 @@
+--- a/src/benchmark/ShaperRows.zig
++++ b/src/benchmark/ShaperRows.zig
+@@ -209,10 +209,24 @@
+                 .grid = self.grid,
+                 .cells = cells.slice(),
+             });
+-            while (try it.next(self.alloc)) |run| switch (mode) {
+-                .runs => std.mem.doNotOptimizeAway(run),
+-                .shape => std.mem.doNotOptimizeAway(try self.shaper.shape(run)),
++            const needs_khmer = khmer: {
++                if (global.khmer.enabled) {
++                    for (cells.slice().items(.raw)) |cell| {
++                        const cp = cell.codepoint();
++                        if ((cp >= 0x1780 and cp <= 0x17ff) or (cp >= 0x19e0 and cp <= 0x19ff))
++                            break :khmer true;
++                    }
++                }
++                break :khmer false;
+             };
++            switch (needs_khmer) {
++                inline else => |active| {
++                    while (try it.nextForRow(self.alloc, active)) |run| switch (mode) {
++                        .runs => std.mem.doNotOptimizeAway(run),
++                        .shape => std.mem.doNotOptimizeAway(try self.shaper.shape(run)),
++                    };
++                },
++            }
+         }
+     }
+ }

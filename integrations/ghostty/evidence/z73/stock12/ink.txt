@@ -1,0 +1,9 @@
+stock top y inclusive -3 49 lower starts 39 intersection 24 pair vs union 0 control missing lower 0
+guard False bar x 84 word x inclusive 2 96 intersection 22 bar cell diff 65 pair vs union 0 word vs space 0
+guard True bar x 98 word x inclusive 6 110 intersection 22 bar cell diff 65 pair vs union 0 word vs space 0
+no-liga top y inclusive -3 49 lower starts 39 intersection 24 pair vs union 0 control missing lower 0
+guard False bar x 84 word x inclusive 2 96 intersection 22 bar cell diff 65 pair vs union 0 word vs space 0
+guard True bar x 98 word x inclusive 6 110 intersection 22 bar cell diff 65 pair vs union 0 word vs space 0
+sangam top y inclusive -25 59 lower starts 22 intersection 50 pair vs union 1 control missing lower 0
+guard False bar x 84 word x inclusive 4 120 intersection 0 bar cell diff 147 pair vs union 0 word vs space 0
+guard True bar x 98 word x inclusive 6 134 intersection 0 bar cell diff 147 pair vs union 0 word vs space 0

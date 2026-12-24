@@ -501,8 +501,121 @@ timestamps and compares decoded pixels against the dynamic ASCII controls.
 For the taller controls it verifies eight blank lines above and seven below
 each original row before comparing every original pixel.
 
+For [Balanced mixed scrolling](../../benchmarks/results/zig-native/balanced/README.md#interleaved-mixed-scrolling),
+use a root containing the stock diagnostic build in `dyn-stock` and the
+`KHMER_ENGINE=zig KHMER_GRID=stock` diagnostic build in `dyn-full`.
+The runner applies Balanced to all three modes. At 8 pt and 2× it checks
+for 40 rows of 25 pixels. The reducer compares both captures with the
+corresponding Balanced mixed references.
+
+```sh
+python3 -B integrations/ghostty/scroll.py "$ROOT" "$OUT" --balanced-mixed
+python3 -B integrations/ghostty/scroll_report.py "$OUT"
+```
+
 Pass a saved `scroll.pending.json` file directly to the reducer to recompute
 timing statistics offline. See [results and limitations](../../benchmarks/results/scroll.md).
+
+### Profiling scroll updates
+
+For a separate diagnostic session, apply the optional probe to **both**
+disposable hosts after `dynamic_probe.py` and before `make ghostty-build`.
+
+```sh
+python3 -B integrations/ghostty/update_probe.py "$ROOT/dyn-stock"
+python3 -B integrations/ghostty/update_probe.py "$ROOT/dyn-full"
+```
+
+Rebuild both hosts and repeat the same scroll command in a new directory.
+The reducer recognizes `M6_SPLIT` and rejects mixed instrumentation.
+Each matched record starts with the original nanosecond update and draw
+durations and seven counters. Six more nanosecond durations follow.
+
+| Field | Interval |
+| --- | --- |
+| setup | Frame start to the terminal lock request |
+| lock | Time inside `state.lockDemand` |
+| terminal | Lock acquisition through `terminal_state.endUpdate` |
+| pre_rows | End of terminal update to start of the dirty row loop, including the draw mutex |
+| rows | Entire dirty row loop including shaping cache lookups and cell generation |
+| post_rows | End of the loop through return from `updateFrame` |
+
+The six durations must sum to the measured update. For attribution the
+reducer ranks warm frames by total time, selects the nearest-rank p95
+frame in each burst and averages its components across bursts. Independent
+phase percentiles can come from different frames. Keep these runs separate
+from the original timing comparison because probes can change code layout
+and scheduling. No per-cell timing or production hooks are added.
+
+### Sampling row work
+
+For a separate mixed-scroll profile, run the following once per disposable
+checkout after `update_probe.py` and before building.
+
+```sh
+python3 -B integrations/ghostty/row_probe.py "$ROOT/dyn-stock"
+python3 -B integrations/ghostty/row_probe.py "$ROOT/dyn-full"
+```
+
+Rebuild the two hosts. Use the [Balanced mixed scroll commands](#interleaved-ascii-scrolling)
+with a fresh output directory. The reducer joins `M6_ROWS` to the existing
+records by frame start and checks that sampled work fits inside row time.
+Sampling every fifth row from 0 through 35 covers four A and four B rows.
+The repeated fixture makes this exactly one fifth of the shape-cache hits.
+
+Each raw frame appends seven fields after the six update phases.
+They are row count, summed row duration, run iterator duration, shape-cache
+lookup duration, glyph processing duration, lookup count and glyph processing
+site count. Durations are nanoseconds. A site is one visit to the cell glyph
+block after cache access. It can emit zero or multiple glyphs. The emission
+interval includes positioning and inline fitting. Residual row time includes
+cell styling, deferred work and timer overhead. The iterator includes font
+selection, run hashing and shaper input preparation even on cache hits.
+
+The report gives measured times for eight rows, without extrapolating to 40.
+Its phase rows show median and p95 in ms. The mean and median breakdowns in µs use
+the same total p95 frames as the update profile. Frequent clock reads can
+distort short operations. Use this profile for attribution only.
+
+### Fitting profile and iterator experiment
+
+To measure fitting, prepare both sampled hosts as above. Apply
+`python3 -B integrations/ghostty/fit_probe.py "$ROOT/dyn-full"` to the
+patched checkout only before building. Repeat the Balanced mixed run.
+Its disabled and enabled samples append two fields, inline fitting time
+in ns and the number of cells that entered the fitting segment. This time
+is part of emission. The nested timers increase emission overhead.
+
+For a separate iterator comparison, start with fresh dynamic hosts
+without update, row or fitting probes. After `dynamic_probe.py` apply
+the experimental patch only to the full Zig checkout. The regular build
+does not apply this patch.
+
+```sh
+git -C "$ROOT/dyn-full" apply "$PWD/integrations/ghostty/iterator-experiment.patch"
+# Rebuild both hosts with make ghostty-build before capturing.
+python3 -B integrations/ghostty/scroll.py "$ROOT" "$OUT" --balanced-mixed
+python3 -B integrations/ghostty/dynamic.py "$ROOT" "$DYNAMIC" 1 --balanced
+```
+
+The normal reducer still requires exact RGB hashes. For the December 24
+Display-profile session, use the frozen palette in the Balanced results
+directory. Run the following from the project root. `OLD_DYNAMIC` is the
+original sRGB Balanced capture directory. Use a scratch copy of the results
+directory for new reports.
+
+```sh
+python3 -B integrations/ghostty/scroll_report.py "$OUT" --display-palette "$RESULTS/mixed-display.json"
+python3 -B integrations/ghostty/iterator_report.py "$OLD_DYNAMIC" "$DYNAMIC" "$RESULTS"
+```
+
+The palette can be reproduced with `profile_check.py OLD_ROWS FITTING RESULTS/dynamic.pending.json`
+using the pre-experiment mixed runs. The first two rows of the 80-column
+stock and pre-change enabled captures supply the mixed colors. The dynamic
+check adds ASCII and dense colors separately from 80-column stock alone.
+Only one-to-one mappings with at most one level of change per channel
+are allowed. Unknown colors fail. Every mapped image must match the original
+SHA-256 digest. This is a diagnostic for those profiles only.
 
 ## Go-free Zig experiment
 
@@ -567,3 +680,53 @@ The replacement ZIP SHA-256 values supersede the original archived measurements.
 
 - Compact `b20862394c37e11312d07a557fee814646c319bdc5aefc575575cf97e265ecf4`
 - Original spacing `71f6c224be4cf4ffaaa11445f6b40effbb2ace9fa9a4440dc41502715d3eaecf`
+
+## Frozen Balanced M6 checks
+
+Use the [M6.2 build procedure](../../benchmarks/results/zig-native/balanced/shaper-rows/README.md#reproduce).
+For the renderer-style dispatcher, apply `shaper-dispatch.patch` to the
+full benchmark host only, after `shaper-rows.patch`. Rebuild before running
+`shaper_rows.py "$ROOT" "$OUT" --dispatch`. The runner checks source hashes
+for this variant separately.
+
+For live tests use different clean, pinned checkouts in `$ROOT/dyn-stock`
+and `$ROOT/dyn-full`. Prepare them with the following commands, then build
+each using `make ghostty-build` with the pinned Zig and host path. These
+diagnostic builds now recognize 120 columns as well as 80 and 160. They
+must never be packaged for users.
+
+```sh
+python3 -B integrations/ghostty/dynamic_probe.py "$ROOT/dyn-stock" stock
+KHMER_ENGINE=zig KHMER_GRID=stock python3 -B integrations/ghostty/dynamic_probe.py "$ROOT/dyn-full" full
+```
+
+Run each test separately from the project root with fresh output paths.
+Background mode is the default. The review captures are independent of
+all timed trials.
+
+```sh
+cd integrations/ghostty
+python3 -B balanced_review.py "$ROOT" "$OUT/review"
+python3 -B balanced_matrix.py "$ROOT" "$OUT/matrix"
+python3 -B balanced_matrix.py "$OUT/matrix/dynamic.pending.json"
+python3 -B balanced_cache.py "$ROOT" "$OUT/cache"
+python3 -B balanced_startup.py "$ROOT" "$OUT/startup.json"
+python3 -B balanced_redraw.py "$ROOT" "$OUT/redraw"
+```
+
+The dynamic fixture keeps three background windows open at each width.
+All three reach a checkpoint before timing. One fixture writes at a time,
+in rotating order, for ten bursts per text and operation. PTY timestamps
+must show that the bursts never overlapped. The cache fixture reloads
+only a test process's temporary config with SIGUSR2. It checks fresh
+renders, immediate repeats and recovery after each change.
+
+Use a separate pair of foreground hosts for acceptance, prepared by adding
+`--foreground` to both `dynamic_probe.py` commands above.
+Foreground runs take focus. After independent review, set
+`KHMER_APPROVED_IMAGES` to the reviewed directory, then run
+`balanced_redraw.py "$FOREGROUND_ROOT" "$OUT/acceptance" --foreground`.
+The foreground runner checks all 15 references before launching, then
+checks 18 pt selection, copy and exact pixels in each mode before timing.
+A missing reference or pixel mismatch blocks the report. A budget warning
+returns a nonzero status and leaves the measurements available for diagnosis.

@@ -1,0 +1,363 @@
+go test ./engine ./internal/placement -run '^$' -bench . -benchmem -count=10 -benchtime=100ms
+goos: darwin
+goarch: arm64
+pkg: khmer-font/engine
+cpu: Apple M4 Pro
+BenchmarkLineStep-14      	30691846	         3.851 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14      	31809490	         3.872 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14      	31941796	         3.834 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14      	31209030	         3.895 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14      	31757936	         3.902 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14      	31894034	         3.819 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14      	31833759	         3.919 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14      	31941796	         3.933 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14      	31864046	         3.800 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLineStep-14      	31914188	         3.804 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 4991256	        24.01 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 5022198	        23.86 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 5035123	        23.88 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 4986243	        23.91 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 5017228	        23.83 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 5017674	        23.90 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 5055114	        23.94 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 5065152	        24.05 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 5000876	        24.37 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRasterFit-14     	 4940888	        24.20 ns/op	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	  940070	       120.1 ns/op	 666.34 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	  936006	       116.7 ns/op	 685.30 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	 1000000	       108.1 ns/op	 740.04 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	 1000000	       110.6 ns/op	 723.54 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	 1087706	       111.0 ns/op	 720.98 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	 1000000	       115.6 ns/op	 692.10 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	 1000000	       122.8 ns/op	 651.52 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	 1000000	       121.9 ns/op	 656.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	  945501	       121.3 ns/op	 659.55 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/80-14         	  945718	       123.0 ns/op	 650.21 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  223470	       558.4 ns/op	 394.00 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  214173	       579.1 ns/op	 379.87 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  209362	       553.8 ns/op	 397.24 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  226444	       528.2 ns/op	 416.54 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  233750	       538.4 ns/op	 408.59 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  225886	       577.9 ns/op	 380.67 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  185701	       594.9 ns/op	 369.80 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  227923	       558.6 ns/op	 393.84 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  225540	       539.6 ns/op	 407.68 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/80-14         	  231778	       541.5 ns/op	 406.30 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  151836	       779.3 ns/op	 461.95 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  149535	       787.0 ns/op	 457.43 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  143235	       804.7 ns/op	 447.40 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  155196	       787.9 ns/op	 456.94 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  131871	       815.1 ns/op	 441.65 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  145240	       794.8 ns/op	 452.94 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  153214	       787.3 ns/op	 457.24 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  153542	       781.8 ns/op	 460.47 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  155899	       780.4 ns/op	 461.31 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/80-14         	  154915	       795.4 ns/op	 452.60 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  631952	       188.8 ns/op	 635.72 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  635830	       190.8 ns/op	 628.92 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  636098	       188.2 ns/op	 637.58 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  760816	       177.4 ns/op	 676.42 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  627259	       188.2 ns/op	 637.78 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  768553	       188.3 ns/op	 637.25 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  636421	       187.2 ns/op	 640.92 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  632938	       163.5 ns/op	 734.05 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  636519	       187.2 ns/op	 641.04 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/120-14        	  635704	       170.1 ns/op	 705.34 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  148174	       832.7 ns/op	 396.30 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  158215	       819.5 ns/op	 402.67 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  147489	       810.2 ns/op	 407.31 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  137336	       827.0 ns/op	 399.03 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  141117	       815.7 ns/op	 404.55 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  147085	       810.4 ns/op	 407.19 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  147252	       818.9 ns/op	 402.98 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  142242	       802.9 ns/op	 410.99 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  156020	       792.9 ns/op	 416.17 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/120-14        	  157902	       782.6 ns/op	 421.67 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	  103809	      1182 ns/op	 457.03 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	   99862	      1189 ns/op	 454.10 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	  102436	      1168 ns/op	 462.19 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	  104214	      1158 ns/op	 466.30 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	  103173	      1157 ns/op	 466.89 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	  103207	      1158 ns/op	 466.20 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	  104739	      1161 ns/op	 465.21 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	  102326	      1170 ns/op	 461.66 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	  104325	      1177 ns/op	 458.62 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/120-14        	  103900	      1160 ns/op	 465.58 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  484594	       249.4 ns/op	 641.46 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  481387	       248.5 ns/op	 643.77 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  479760	       248.7 ns/op	 643.23 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  485600	       244.1 ns/op	 655.45 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  570138	       214.4 ns/op	 746.27 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  578545	       229.2 ns/op	 697.94 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  577165	       212.3 ns/op	 753.61 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  571966	       211.9 ns/op	 755.13 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  579814	       226.8 ns/op	 705.59 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/ascii/160-14        	  571269	       224.0 ns/op	 714.21 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	  109069	      1090 ns/op	 403.60 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	  111474	      1113 ns/op	 395.46 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	  110366	      1077 ns/op	 408.60 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	  108262	      1060 ns/op	 415.23 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	  113649	      1035 ns/op	 425.30 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	  120799	      1037 ns/op	 424.37 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	   99951	      1078 ns/op	 408.14 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	  111964	      1138 ns/op	 386.79 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	  112104	      1088 ns/op	 404.29 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/mixed/160-14        	  108747	      1081 ns/op	 407.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   76294	      1560 ns/op	 461.68 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   76332	      1563 ns/op	 460.60 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   75558	      1557 ns/op	 462.49 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   77617	      1554 ns/op	 463.26 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   77548	      1567 ns/op	 459.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   77284	      1565 ns/op	 460.21 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   76887	      1556 ns/op	 462.63 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   76924	      1557 ns/op	 462.56 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   77458	      1557 ns/op	 462.53 MB/s	       0 B/op	       0 allocs/op
+BenchmarkLayoutInto/dense/160-14        	   78254	      1563 ns/op	 460.64 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	khmer-font/engine	13.330s
+goos: darwin
+goarch: arm64
+pkg: khmer-font/internal/placement
+cpu: Apple M4 Pro
+BenchmarkGeometry-14     	  989247	       105.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeometry-14     	 1000000	       103.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeometry-14     	 1000000	       103.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeometry-14     	 1000000	       104.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeometry-14     	 1000000	       103.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeometry-14     	 1000000	       102.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeometry-14     	 1000000	       105.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeometry-14     	 1000000	       106.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeometry-14     	 1000000	       105.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkGeometry-14     	 1000000	       109.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  336428	       352.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  333356	       348.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  344847	       347.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  339850	       345.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  349909	       345.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  342118	       350.6 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  347641	       347.1 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  350258	       344.2 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  351308	       345.9 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense256-14         	  349824	       353.0 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	66677482	         1.773 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	68335533	         1.868 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	62725944	         1.829 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	66880311	         1.826 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	67253565	         1.959 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	65861690	         1.872 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	66827571	         1.879 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	65988451	         1.808 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	66986078	         1.872 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/fit-14              	67006351	         1.895 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	16950648	         7.021 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	17417493	         6.949 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	17195979	         6.984 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	17235601	         6.941 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	17273433	         6.926 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	17220861	         6.949 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	17411175	         6.896 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	17390882	         6.927 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	17423605	         6.929 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-1-14        	17347934	         6.957 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	24379094	         4.901 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	23948710	         4.909 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	24318163	         4.893 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	24394993	         4.905 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	24422300	         4.952 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	24326997	         4.928 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	24504588	         4.893 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	23489492	         4.932 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	24187652	         4.942 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample1-0-14        	24371048	         4.939 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	22753485	         5.375 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	21834390	         5.412 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	22097241	         6.037 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	22261384	         5.404 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	22530801	         5.410 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	22140220	         5.410 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	22723863	         5.354 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	22346713	         5.379 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	23274044	         5.354 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/phrase-contained-14 	22411402	         5.394 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	12330190	         9.341 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	12975194	         9.211 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	13058263	         9.230 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	12914102	         9.332 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	13049683	         9.304 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	12385818	         9.355 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	12721128	         9.331 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	12879048	         9.391 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	12884290	         9.311 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-1-14        	13225994	         9.319 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	13121445	         9.235 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	13180174	         9.144 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	13071182	         9.164 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	13576068	         9.083 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	13124736	         9.148 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	12991641	         9.117 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	13667166	         9.007 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	13220954	         9.158 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	13443181	         9.136 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-2-14        	13013007	         9.248 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	10660980	         9.672 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	12861160	         9.477 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	12848194	         9.348 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	12813154	         9.372 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	12883255	         9.357 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	12756571	         9.532 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	12391573	         9.504 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	12983499	         9.431 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	12670646	         9.482 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-contained-14         	12843210	         9.391 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	24370221	         4.741 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	25839559	         4.719 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	25407805	         4.765 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	24967921	         4.727 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	25110070	         4.728 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	25566820	         4.712 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	25097382	         4.720 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	25722325	         4.709 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	25777347	         4.714 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/beyond-contained-limit-14    	25042388	         4.713 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	18374612	         6.582 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	18137617	         6.555 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	18618361	         6.587 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	18070132	         6.635 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	17286188	         6.607 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	18083067	         6.515 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	18617157	         6.540 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	18774447	         6.624 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	17654197	         6.707 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample6-0-14                 	18513400	         6.535 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19502022	         6.148 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19642477	         6.132 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19907100	         6.129 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19726569	         6.099 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19819149	         6.097 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19722513	         6.106 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19627621	         6.110 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19534030	         6.177 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19673472	         6.143 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample14-14                  	19556316	         6.187 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	25338280	         4.733 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	24955370	         4.716 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	25875078	         4.705 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	25603872	         4.714 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	25202803	         4.717 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	25191116	         4.763 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	24832725	         4.780 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	25400404	         4.748 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	24580300	         4.742 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/sample34-14                  	25536668	         4.713 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	21551560	         5.779 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	21484038	         5.687 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	20746736	         5.693 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	20838908	         5.695 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	20711527	         5.706 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	20932058	         6.055 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	14725305	         7.560 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	13253870	         8.151 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	17096515	         6.408 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-208-14                  	17763206	         6.501 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	11523733	         9.371 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	16365326	         7.043 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	18833017	         6.065 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	15660602	         7.910 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	14752056	         9.124 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	18310126	         8.196 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	17095810	         6.468 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	13388737	         7.625 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	15768204	         8.272 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/dense-contained-14           	11883382	         8.925 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	26534488	         6.440 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	25103725	         6.331 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	20041474	         6.073 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	15559862	         7.059 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	17292622	         5.873 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	24967868	         5.222 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	18144931	         9.087 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	17675097	         6.092 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	20885608	         5.372 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/32pt-209-14                  	21835758	         5.004 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	19535317	         6.056 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	14670109	         7.432 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	14573236	         8.037 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	14982675	         7.229 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	20953986	         7.244 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	14950274	         7.478 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	20075310	         5.978 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	19397594	         6.085 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	19487902	         6.003 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/mark-14                      	19902698	         6.047 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	27249756	         4.398 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	26656299	         4.381 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	27416564	         4.319 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	26874194	         4.266 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	27834961	         4.304 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	27360298	         4.298 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	27395439	         4.323 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	27736314	         4.275 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	28330282	         4.268 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/single-cluster-14            	27592549	         4.274 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	29636331	         4.019 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	29945722	         4.372 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	24328402	         5.306 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	19953724	         5.143 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	29028158	         4.706 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	23932413	         4.848 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	27720027	         4.485 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	25684820	         4.339 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	24391759	         4.773 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/trailing-space-14            	24874760	         4.335 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	14536718	         7.179 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	15913928	         7.232 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	14415704	         8.165 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	14808878	         7.749 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	12929619	         7.980 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	13122642	         9.160 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	14741827	         7.913 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	15124467	         7.900 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	15799608	         7.309 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/two-spaces-14                	17453065	         6.730 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	39227966	         2.832 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	39322782	         2.929 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	42196569	         2.895 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	40586254	         2.891 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	39224774	         2.912 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	41514718	         2.876 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	39181011	         2.927 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	39934002	         2.859 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	38995856	         2.880 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/bad-index-14                 	42709064	         2.875 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1000000	       100.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1000000	       100.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1000000	       102.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1000000	       107.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1000000	       100.8 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1000000	       102.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1000000	       101.3 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1000000	       100.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1204497	        99.68 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/anchors-14                   	 1000000	       110.7 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	66984544	         1.792 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	67189249	         1.778 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	67211188	         1.781 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	68395554	         1.779 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	66537288	         1.794 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	67954978	         1.795 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	68307954	         1.790 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	65360971	         1.790 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	67201816	         1.785 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/padding-14                   	67118785	         1.789 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	63507452	         1.932 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	61305280	         1.949 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	60723612	         1.938 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	63160653	         1.960 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	62916427	         1.939 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	61384998	         1.936 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	58446292	         1.943 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	61508242	         1.937 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	61413806	         1.940 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPlacement/row-14                       	61789326	         1.938 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	khmer-font/internal/placement	28.734s

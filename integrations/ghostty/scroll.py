@@ -1,4 +1,4 @@
-"""Interleave matched ASCII scroll bursts in three background-only windows."""
+"""Interleave matched ASCII or Balanced mixed scroll bursts in three background-only windows."""
 from concurrent.futures import ThreadPoolExecutor
 import itertools
 import json
@@ -30,7 +30,8 @@ def wait_for(path, futures=()):
 
 def fixture(path):
     size = dynamic.configure(path)
-    body = dynamic.payload(size.columns, "ascii")
+    profile = path.parent.parent / "balanced-mixed"
+    body = dynamic.payload(size.columns, "mixed" if profile.exists() else "ascii")
     lines = [b"A" + body, b"B" + body]
     dynamic.write(b"\033[?25l\033[2J\033[H" + b"\r\n".join(lines * 20))
     time.sleep(.2)
@@ -52,8 +53,12 @@ def fixture(path):
     time.sleep(.25)
 
 
-def run(root, out, match_height):
+def run(root, out, match_height, *, balanced_mixed=False):
+    if balanced_mixed and match_height:
+        raise ValueError("Balanced uses its own common height")
     out.mkdir()
+    if balanced_mixed:
+        (out / "balanced-mixed").touch()
     (out / "height.json").write_text(json.dumps(match_height))
     exe = "macos/build/ReleaseLocal/Ghostty.app/Contents/MacOS/ghostty"
     stock, full = [str(root / ("dyn-" + host) / exe) for host in ("stock", "full")]
@@ -69,7 +74,7 @@ def run(root, out, match_height):
         with ThreadPoolExecutor(3) as pool:
             futures = [
                 pool.submit(measure.launch, stock if mode == "stock" else full, mode,
-                            "scroll", folder, background=True, match_height=match_height,
+                            "scroll", folder, background=True, match_height=match_height, balanced=balanced_mixed,
                             dynamic=(width, len(ORDER), ("initial", "final")))
                 for mode in MODES
             ]
@@ -86,7 +91,10 @@ def run(root, out, match_height):
                     logs, size = future.result()
                     if size != [width, 40] or logs.count("M2E_GRID") != int(mode == "shared"):
                         raise ValueError((mode, size))
-                    if visual.pixels(folder / f"{mode}-initial.png") != visual.pixels(folder / f"{mode}-final.png"):
+                    initial = visual.pixels(folder / f"{mode}-initial.png")
+                    if balanced_mixed:
+                        dynamic.check_balanced_frame(initial[0], width)
+                    if initial != visual.pixels(folder / f"{mode}-final.png"):
                         raise ValueError(f"changed pixels in {mode}")
             except BaseException:
                 (folder / "abort").touch()
@@ -97,6 +105,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "fixture":
         fixture(Path(sys.argv[3]))
     else:
-        if sys.argv[3:] not in ([], ["--match-height"]):
-            raise SystemExit("expected optional --match-height")
-        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), bool(sys.argv[3:]))
+        if sys.argv[3:] not in ([], ["--match-height"], ["--balanced-mixed"]):
+            raise SystemExit("expected --match-height or --balanced-mixed")
+        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), "--match-height" in sys.argv[3:],
+            balanced_mixed="--balanced-mixed" in sys.argv[3:])
