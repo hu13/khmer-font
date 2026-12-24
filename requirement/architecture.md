@@ -16,6 +16,16 @@ host drawing ← native shaping of original text ← cluster spans
 
 A cluster is a group the adapter should keep together when building a shaping run. Several clusters may share a run. The host can produce multiple glyphs for a cluster or combine several clusters into a glyph. Retain the shaper's offsets and advances within the group and anchor subsequent text at the host's original columns.
 
+## Shared placement boundary
+
+[Milestone M2e](build-plan.md#m2e-shared-placement-engine) separates the two sides of native shaping. A post-shaping function cannot retroactively select the source columns that the shaper consumed.
+
+1. Before shaping, map each scalar to its cluster origin using the host's existing columns. Preserve original byte and cell spans for interaction. Resolve eligible padding from host-provided blank space and cursor or selection intervals before cache lookup. Include the result in the host cache key.
+2. On a cache miss, the host shapes the original text and normalizes native indices to Unicode scalar offsets. The proposed placement call consumes positions, advances, scalar references, mapped columns, cell width and available padding. It returns caller-owned positions in run-relative device pixels or a whole-run fallback. Preserve glyph order, including repeated and nonmonotonic source indices. No per-glyph foreign calls.
+3. At grid creation, the host measures the actual fallback fonts and styles. Shared arithmetic determines additional top and bottom padding. Keep the fixed grid distinct from LineStep, which applies to variable line placement after wrapping.
+
+The host retains glyph IDs, vertical offsets, ink bounds, hit testing, font and cache lifetimes, rendering and grid mutations. Keep source mappings alongside visual positions so several glyphs can map to one cluster and a cluster can span several cells. A later shared query API must be tested in both directions before claiming interaction parity. Keep the 256-scalar limit independent of glyph count. Overflow or unsupported runs must retain the original host layout.
+
 ## Proposed additions
 
 | Path | Responsibility |

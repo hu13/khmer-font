@@ -11,6 +11,7 @@ Each phase ends with a verifiable result. Check a milestone only when the phase 
 - [x] [M0 · External reference](#0-evaluate-existing-engines) — [Pinned KTE comparison, discrepancies and measurement gaps](../benchmarks/results/phase-0.md)
 - [ ] [M1 · Reproducible baseline](#1-establish-a-reference) — Go test log, fixtures that detect deliberate failures and unmodified Ghostty captures
 - [ ] [M2 · Live Ghostty POC](#2-first-end-to-end-proof-of-concept-in-ghostty) — All four live checks and a [verified glyph placement correction](ghostty-glyph-placement.md)
+- [ ] [M2e · Shared placement engine](#m2e-shared-placement-engine) — Go, C and Zig parity, unchanged live captures and native call measurements
 - [ ] [M3 · Hardened engine](#3-harden-the-go-core-and-ghostty-integration) — Ghostty R1–R7, ABI error tests, race and fuzz results, CLI regression run
 - [ ] [M4 · Warp parity](#4-verify-warp-as-the-second-host) — Warp R1–R7 with both ligature modes and matching cross-language fixtures
 - [ ] [M5 · Installation](#5-package-and-test-both-integrations) — I1–I7 matrix for each host and target, including offline rebuilds
@@ -106,6 +107,17 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 | Isolation | The ASCII-only row bypasses Go. Force one layout error and verify the existing renderer takes over without losing text or crashing. |
 
 **Exit when** `integrations/ghostty/poc.md` records both revisions, toolchains, exact build and launch commands, switch settings, a reproducible patch or commit, fixture traces and paired screenshots. Record which checks passed. Keep this milestone open until the live app passes all four checks and the M2d regression demonstrates a visible correction. Complete it before starting Warp or SDK packaging.
+
+## M2e. Shared placement engine
+
+[Issue #26](https://github.com/hu13/khmer-font/issues/26) tracks the extraction. The production candidate stays on the Zig reference while M2d is open. Start shared fixtures, the Go implementation and isolated native cost measurements in parallel. Reconcile any new M2d behavior before switching the host. Keep M2d and M2e independently verifiable.
+
+- [x] **M2e.1 — Reference parity.** [Verified at 9579c9b](../benchmarks/results/placement-go.md). Pin the rules at 166392b. Replay samples 1, 6, 14 and 34, selection endpoints, cursor boundaries, table limits and row metrics in Go and the existing Zig implementation. Check source anchors separately from visual placement. Benchmark reused buffers and assert zero allocations.
+- [ ] **M2e.2 — Native boundary.** Prototype a batched call per eligible shaped run on a cache miss and one metrics call per grid. Include buffer preparation and the Go transition in native timings. Verify header compatibility, count and error semantics, untouched output on fallback, and parity across Go, C and Zig. Keep the names and layouts provisional until measurements pass [#12](https://github.com/hu13/khmer-font/issues/12).
+- [ ] **M2e.3 — Geometry.** Preserve the original byte and column ranges alongside glyph origins and source scalar indices. Verify cell-to-glyph and glyph-to-cell queries with reordered glyphs, combining marks and shared columns. Validate real clicks, selection and copy under [#19](https://github.com/hu13/khmer-font/issues/19) and [#25](https://github.com/hu13/khmer-font/issues/25). Do not infer painted bounds from advances.
+- [ ] **M2e.4 — Ghostty cutover.** After M2d passes, compare a clean build against the pinned Zig implementation, stock and disabled controls. Repeat ghostty-smoke, ghostty-rows, ghostty-interaction and ghostty-horizontal. Require identical decoded pixels for the four corpus pages and unchanged cursor and copy results. Keep disabled and ASCII paths free of new calls and allocations. Record warm and cold calls, frame p95 and rollback instructions before removing duplicate Zig policy.
+
+**Exit when** both M2d and M2e pass. Only then harden the shared placement ABI in M3 and start the Warp adapter. A Rust core decision in M6 must retain the same host contract and fixtures.
 
 ## 3. Harden the Go core and Ghostty integration
 
