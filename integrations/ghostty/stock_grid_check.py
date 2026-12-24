@@ -39,7 +39,7 @@ def fixture(path):
         visual.checkpoint(path, case)
 
 
-def check(out):
+def check(out, *, balanced=False):
     control = visual.pixels(out / "stock-ascii.png")
     results = {}
     for mode in ("stock", "disabled", "shared"):
@@ -54,6 +54,8 @@ def check(out):
     with Image.open(out / "shared-mixed.png") as image:
         gray = image.convert("L")
     w, h = gray.width // WIDTH, gray.height // 40
+    if balanced and (w, h) != (18, 48):
+        raise ValueError(f"unexpected Balanced grid at 15 pt and 2x: {w}x{h}")
     for row in range(40):
         band = gray.crop((0, row*h, gray.width, (row+1)*h))
         scan = band.point(lambda x: 255 if x > 100 else 0).getprojection()[1]
@@ -92,12 +94,14 @@ def check(out):
         raise ValueError(f"base height or baseline changed: {bases}")
     if len(base_pixels) != 1:
         raise ValueError("base pixels changed with adjacent Khmer stack")
+    if balanced and not 15 <= bases[0][1] - bases[0][0] <= 16:
+        raise ValueError(f"unexpected Balanced glyph height: {bases[0]}")
     results["base_vertical_bounds"] = bases
     (out / "grid.json").write_text(json.dumps(results, indent=2) + "\n")
     print("15 pt cell pixels", w, h)
 
 
-def run(root, out):
+def run(root, out, *, balanced=False):
     out.mkdir()
     helper = out / "window"
     subprocess.run(["swiftc", Path(__file__).with_name("window.swift"), "-o", helper], check=True)
@@ -110,17 +114,19 @@ def run(root, out):
                 "--window-decoration=none", "--resize-overlay=never", "--window-padding-x=0",
                 "--window-padding-y=0", "--font-size=15", f"--window-width={WIDTH}", "--window-height=40",
                 "-e", "/usr/bin/python3", str(Path(__file__).resolve()), "fixture", str(path)]
+        if balanced:
+            args.insert(2, "--config-file=" + str(Path(__file__).resolve().parent / "playground/balanced.conf"))
         env = {k: v for k, v in os.environ.items() if not k.startswith("KHMER_")}
         if mode == "shared":
             env.update(KHMER_POC="1", KHMER_AUTO_ROWS="1", KHMER_NATURAL="1")
         with path.with_suffix(".log").open("wb") as log:
             visual.run_window(args, env, log, helper, mode, path, "grid", mode,
                               background=True, cases=CASES, width=WIDTH)
-    check(out)
+    check(out, balanced=balanced)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "fixture":
         fixture(Path(sys.argv[2]))
     else:
-        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), balanced="--balanced" in sys.argv[3:])

@@ -35,3 +35,11 @@ class PlaygroundTest(unittest.TestCase):
             playground.normalize_themes(themes)
             files = {p.name: p.read_bytes() for p in themes.iterdir()}
             self.assertEqual(files, {"De Amaral — Ne\u0301bula 8": b"theme", "Plain": b""})
+
+    def test_balanced_uses_the_same_height_as_the_background_fixture(self):
+        base = playground.config_bytes()
+        self.assertNotIn(b"adjust-cell-height", base)
+        self.assertEqual(playground.config_bytes(True), base + b"\nadjust-cell-height = 20%\n")
+        with patch.object(playground, "compact", return_value=False):
+            with self.assertRaisesRegex(ValueError, "KHMER_GRID=stock"):
+                playground.bundle_id(None, True)

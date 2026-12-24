@@ -27,12 +27,24 @@ def compact(host):
     return "// Khmer stock grid." in (host / "src/font/SharedGrid.zig").read_text()
 
 
-def bundle_id(host):
+def bundle_id(host, balanced=False):
+    if balanced:
+        if not compact(host):
+            raise ValueError("Balanced requires KHMER_GRID=stock")
+        return BUNDLE + ".balanced"
     return BUNDLE + (".uniform" if compact(host) else "")
 
 
-def prepare(host):
+def config_bytes(balanced=False):
+    base = (HERE / "playground/khmer-play.conf").read_bytes()
+    if balanced:
+        return base + b"\n" + (HERE / "playground/balanced.conf").read_bytes()
+    return base
+
+
+def prepare(host, balanced=False):
     check_source(host)
+    ident = bundle_id(host, balanced)
     project = host / "macos/Ghostty.xcodeproj/project.pbxproj"
     text = project.read_text()
     for old, new, count in (
@@ -44,7 +56,8 @@ def prepare(host):
             raise ValueError(old)
         text = text.replace(old, new)
     if compact(host):
-        text = text.replace(BUNDLE, bundle_id(host)).replace('"Ghostty Khmer Zig"', '"Ghostty Khmer Zig Uniform"')
+        label = "Balanced" if balanced else "Uniform"
+        text = text.replace(BUNDLE, ident).replace('"Ghostty Khmer Zig"', f'"Ghostty Khmer Zig {label}"')
     project.write_text(text)
     replace(host / "macos/Sources/Ghostty/Ghostty.Config.swift",
             "            } else {\n                ghostty_config_load_default_files(cfg)",
@@ -83,13 +96,13 @@ def normalize_themes(themes):
         raise ValueError("theme filename normalization failed")
 
 
-def sign_and_archive(app):
+def sign_and_archive(app, balanced=False):
     out = app.parent
     resources = app / "Contents/Resources"
     normalize_themes(resources / "ghostty/themes")
     subprocess.run(["codesign", "--force", "--sign", "-", "--preserve-metadata=entitlements,flags", app], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
-    if (resources / "khmer-play.conf").read_bytes() != (HERE / "playground/khmer-play.conf").read_bytes():
+    if (resources / "khmer-play.conf").read_bytes() != config_bytes(balanced):
         raise ValueError("missing or incorrect playground config")
     subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", out, out.with_suffix(".zip")], check=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
@@ -98,39 +111,42 @@ def sign_and_archive(app):
         subprocess.run(["codesign", "--verify", "--deep", "--strict", extracted], check=True)
 
 
-def package(host, corpus, out):
+def package(host, corpus, out, balanced=False):
     check_source(host)
     src = host / "macos/build/ReleaseLocal/Ghostty.app"
     ident = subprocess.check_output(["plutil", "-extract", "CFBundleIdentifier", "raw",
                                      src / "Contents/Info.plist"], text=True).strip()
-    if ident != bundle_id(host):
+    if ident != bundle_id(host, balanced):
         raise ValueError("wrong bundle identifier")
     exe = src / "Contents/MacOS/ghostty"
     check_binary(exe)
     if out.with_suffix(".zip").exists() or out.suffix:
         raise ValueError("choose a fresh directory name without a suffix")
     out.mkdir()
-    app = out / ("Ghostty Khmer Zig Uniform.app" if compact(host) else NAME)
+    label = "Balanced" if balanced else "Uniform"
+    app = out / (f"Ghostty Khmer Zig {label}.app" if compact(host) else NAME)
     subprocess.run(["ditto", src, app], check=True)
     resources = app / "Contents/Resources"
-    shutil.copyfile(HERE / "playground/khmer-play.conf", resources / "khmer-play.conf")
+    (resources / "khmer-play.conf").write_bytes(config_bytes(balanced))
     for folder in (out, resources / "ghostty"):
         shutil.copyfile(corpus, folder / "mixed-khmer.txt")
     rev = subprocess.check_output(["git", "-C", HERE, "rev-parse", "HEAD"], text=True).strip()
     digest = hashlib.sha256((out / "mixed-khmer.txt").read_bytes()).hexdigest()
     readme = (HERE / "playground/README.txt").read_text()
     if compact(host):
-        readme = readme.replace(NAME, app.name).replace("automatic row height", "stock row height with one Khmer size and baseline per grid")
+        height = "20% extra row height for all text" if balanced else "stock row height"
+        readme = readme.replace(NAME, app.name).replace("automatic row height", height + " with one Khmer size and baseline per grid")
     (out / "Read me.txt").write_text(readme + f"khmer-font packaging checkout {rev}\nCorpus SHA-256 {digest}\n")
     shutil.copyfile(HERE / "LICENSE.ghostty", out / "LICENSE.ghostty")
-    sign_and_archive(app)
+    sign_and_archive(app, balanced)
 
 
 if __name__ == "__main__":
-    args = [Path(arg).resolve() for arg in sys.argv[2:]]
+    balanced = sys.argv[-1] == "--balanced"
+    args = [Path(arg).resolve() for arg in (sys.argv[2:-1] if balanced else sys.argv[2:])]
     if sys.argv[1:] and sys.argv[1] == "prepare" and len(args) == 1:
-        prepare(*args)
+        prepare(*args, balanced=balanced)
     elif sys.argv[1:] and sys.argv[1] == "package" and len(args) == 3:
-        package(*args)
+        package(*args, balanced=balanced)
     else:
-        raise SystemExit("playground.py prepare HOST | package HOST CORPUS OUTPUT_DIRECTORY")
+        raise SystemExit("playground.py prepare HOST [--balanced] | package HOST CORPUS OUTPUT_DIRECTORY [--balanced]")

@@ -536,6 +536,21 @@ For a separate background probe, use both variables with `dynamic_probe.py "$HOS
 
 The fixture includes corpus lines 26–32 and checks the vertical bounds of ក next to eight stacks. Compare the [previous Compact results](../../benchmarks/results/zig-native/stock-grid/README.md) with the [Uniform measurements](../../benchmarks/results/zig-native/uniform/README.md). Keep this mode opt-in. Short letters are smaller, horizontal containment still applies, and a font outside the measured set keeps its original size. The sample cannot prove clearance for every font and stack. See [#20](https://github.com/hu13/khmer-font/issues/20).
 
+### Balanced playground
+
+The Uniform review found 12 px letters too small at 15 pt. Balanced keeps its grid-wide font size calculation and adds Ghostty’s `adjust-cell-height = 20%` via a bundled profile. Every row gains space, including ASCII. The engine code is unchanged. At 15 pt on the tested 2× display the result was 48 px per row and a 15 px high ក. See the [captures and limitations](../../benchmarks/results/zig-native/balanced/README.md).
+
+Follow the stock grid preparation above. Use a fresh host and append `--balanced` to both packaging commands so the bundle identity and configuration match.
+
+```sh
+KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
+python3 -B integrations/ghostty/playground.py prepare "$HOST" --balanced
+make ghostty-build HOST="$HOST" GHOSTTY_ZIG="$GHOSTTY_ZIG"
+python3 -B integrations/ghostty/playground.py package "$HOST" integrations/ghostty/playground/mixed-khmer.txt bin/Ghostty-Khmer-Zig-Balanced --balanced
+```
+
+Use separate background hosts as above. Pass `--balanced` last to stock_grid_check.py and dynamic.py. Both apply the same profile to stock, disabled and enabled hosts. The 15 pt grid check expects the tested 2× metrics.
+
 ### macOS archive verification
 
 On macOS 27.2.1 arm64, the original local Ghostty 3b9972e playground at 0cee0db passed ditto extraction but the user’s extracted app reported damage. Strict verification showed 13 added and missing theme paths. After Unicode NFD normalization every path and file hash matched the signed input. Packaging now normalizes theme filenames before signing and verifies a ditto round trip. For local releases also open a fresh copy of each ZIP with Archive Utility and run `codesign --verify --deep --strict` on the extracted app. Both repaired archives passed on 2026-12-24. The b949e44 Compact app also launched in the background. These local builds are ad-hoc signed and have no notarization.
