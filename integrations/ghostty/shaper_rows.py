@@ -84,14 +84,17 @@ def check_width(normal, wide, narrow):
         raise ValueError("row must fill exactly 120 columns")
 
 
-def run(root, out):
+DISPATCH = "05ce88036b8b513292e0085f6b5b5e45b67032cd26bf5ba0915ed40f1a00dd0e"
+
+
+def run(root, out, dispatch=False):
     out.mkdir()
     bins = {}
     for host in ("stock", "full"):
         base = root / host
         if subprocess.check_output(["git", "-C", base, "rev-parse", "HEAD"], text=True).strip() != REV:
             raise ValueError("wrong Ghostty revision")
-        if source_digest(base) != SOURCES[host]:
+        if source_digest(base) != (DISPATCH if dispatch and host == "full" else SOURCES[host]):
             raise ValueError(f"{host} does not match frozen candidate and benchmark patch")
         if digest(base / "src/benchmark/KantumruyPro.ttf") != FONT:
             raise ValueError("wrong font")
@@ -111,7 +114,7 @@ def run(root, out):
             raise ValueError("stock and disabled controls disagree")
     if len({tuple(p[-2:]) for group in probes.values() for p in group.values()}) != 1:
         raise ValueError("grid metrics differ")
-    data = dict(ghostty=REV, candidate=CANDIDATE, font=FONT, iterations=ITERATIONS,
+    data = dict(dispatch=dispatch, ghostty=REV, candidate=CANDIDATE, font=FONT, iterations=ITERATIONS,
                 binaries={mode: digest(path) for mode, path in bins.items()},
                 inputs={text: digest(path) for text, path in paths.items()}, probes=probes, controls=controls,
                 warmups=[], trials=[])
@@ -151,4 +154,6 @@ if __name__ == "__main__":
     if len(sys.argv) == 2:
         report(json.loads(Path(sys.argv[1]).read_text()))
     else:
-        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
+        if sys.argv[3:] not in ([], ["--dispatch"]):
+            raise SystemExit("expected optional --dispatch")
+        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), bool(sys.argv[3:]))

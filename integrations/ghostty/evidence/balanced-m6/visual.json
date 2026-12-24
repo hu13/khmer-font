@@ -1,0 +1,126 @@
+{
+  "images": {
+    "stock-selection.png": [
+      [
+        1040,
+        522
+      ],
+      "ea228d4bdddb6216aa73b006ccff407c995682309c0c3c20827ba28a488a383f"
+    ],
+    "disabled-selection.png": [
+      [
+        1040,
+        522
+      ],
+      "ea228d4bdddb6216aa73b006ccff407c995682309c0c3c20827ba28a488a383f"
+    ],
+    "shared-selection.png": [
+      [
+        1040,
+        522
+      ],
+      "3671c42764be1afed398956da216500c3d268765c3da2a9f250a7f057ff2f344"
+    ],
+    "stock-ascii.png": [
+      [
+        1200,
+        1000
+      ],
+      "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+    ],
+    "disabled-ascii.png": [
+      [
+        1200,
+        1000
+      ],
+      "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+    ],
+    "shared-ascii.png": [
+      [
+        1200,
+        1000
+      ],
+      "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+    ],
+    "stock-mixed.png": [
+      [
+        1200,
+        1000
+      ],
+      "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+    ],
+    "disabled-mixed.png": [
+      [
+        1200,
+        1000
+      ],
+      "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+    ],
+    "shared-mixed.png": [
+      [
+        1200,
+        1000
+      ],
+      "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+    ],
+    "stock-dense.png": [
+      [
+        1200,
+        1000
+      ],
+      "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+    ],
+    "disabled-dense.png": [
+      [
+        1200,
+        1000
+      ],
+      "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+    ],
+    "shared-dense.png": [
+      [
+        1200,
+        1000
+      ],
+      "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+    ],
+    "stock-occupied.png": [
+      [
+        1200,
+        1000
+      ],
+      "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+    ],
+    "disabled-occupied.png": [
+      [
+        1200,
+        1000
+      ],
+      "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+    ],
+    "shared-occupied.png": [
+      [
+        1200,
+        1000
+      ],
+      "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+    ]
+  },
+  "issues": [
+    "stock-selection.png needs a reviewed reference",
+    "disabled-selection.png needs a reviewed reference",
+    "shared-selection.png needs a reviewed reference",
+    "stock-ascii.png needs a reviewed reference",
+    "disabled-ascii.png needs a reviewed reference",
+    "shared-ascii.png needs a reviewed reference",
+    "stock-mixed.png needs a reviewed reference",
+    "disabled-mixed.png needs a reviewed reference",
+    "shared-mixed.png needs a reviewed reference",
+    "stock-dense.png needs a reviewed reference",
+    "disabled-dense.png needs a reviewed reference",
+    "shared-dense.png needs a reviewed reference",
+    "stock-occupied.png needs a reviewed reference",
+    "disabled-occupied.png needs a reviewed reference",
+    "shared-occupied.png needs a reviewed reference"
+  ]
+}

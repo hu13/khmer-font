@@ -1,4 +1,4 @@
-"""Instrument only disposable background fixtures at the pinned revision."""
+"""Instrument only disposable fixtures at the pinned revision."""
 from pathlib import Path
 import sys
 
@@ -6,11 +6,12 @@ import background
 import isolate
 
 
-def prepare(host, mode):
+def prepare(host, mode, *, foreground=False):
     if mode not in ("stock", "full"):
         raise ValueError(mode)
     isolate.prepare(host, mode)
-    background.prepare(host)
+    if not foreground:
+        background.prepare(host)
     src = host / "src"
     probe = src / "m2e.zig"
     replace = isolate.replace
@@ -61,7 +62,7 @@ fn countRemap(ctx: *anyopaque, buf: []u8, a: std.mem.Alignment, n: usize, ra: us
             const before = counter.allocations;
             defer counter.row_allocations += counter.allocations - before;''')
     replace(renderer, "            if (cells_len == 120) {",
-            "            if (cells_len == 80 or cells_len == 160) {")
+            "            if (cells_len == 80 or cells_len == 120 or cells_len == 160) {")
     replace(renderer, "if (y == 0) measurement.marker", "if (y == 39) measurement.marker")
     replace(src / "font/shaper/Cache.zig", "    return self.map.get(run.hash);", '''
     const probe = @import("../../m2e.zig");
@@ -71,4 +72,6 @@ fn countRemap(ctx: *anyopaque, buf: []u8, a: std.mem.Alignment, n: usize, ra: us
 
 
 if __name__ == "__main__":
-    prepare(Path(sys.argv[1]).resolve(), sys.argv[2])
+    if sys.argv[3:] not in ([], ["--foreground"]):
+        raise SystemExit("expected optional --foreground")
+    prepare(Path(sys.argv[1]).resolve(), sys.argv[2], foreground=bool(sys.argv[3:]))

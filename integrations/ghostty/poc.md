@@ -680,3 +680,53 @@ The replacement ZIP SHA-256 values supersede the original archived measurements.
 
 - Compact `b20862394c37e11312d07a557fee814646c319bdc5aefc575575cf97e265ecf4`
 - Original spacing `71f6c224be4cf4ffaaa11445f6b40effbb2ace9fa9a4440dc41502715d3eaecf`
+
+## Frozen Balanced M6 checks
+
+Use the [M6.2 build procedure](../../benchmarks/results/zig-native/balanced/shaper-rows/README.md#reproduce).
+For the renderer-style dispatcher, apply `shaper-dispatch.patch` to the
+full benchmark host only, after `shaper-rows.patch`. Rebuild before running
+`shaper_rows.py "$ROOT" "$OUT" --dispatch`. The runner checks source hashes
+for this variant separately.
+
+For live tests use different clean, pinned checkouts in `$ROOT/dyn-stock`
+and `$ROOT/dyn-full`. Prepare them with the following commands, then build
+each using `make ghostty-build` with the pinned Zig and host path. These
+diagnostic builds now recognize 120 columns as well as 80 and 160. They
+must never be packaged for users.
+
+```sh
+python3 -B integrations/ghostty/dynamic_probe.py "$ROOT/dyn-stock" stock
+KHMER_ENGINE=zig KHMER_GRID=stock python3 -B integrations/ghostty/dynamic_probe.py "$ROOT/dyn-full" full
+```
+
+Run each test separately from the project root with fresh output paths.
+Background mode is the default. The review captures are independent of
+all timed trials.
+
+```sh
+cd integrations/ghostty
+python3 -B balanced_review.py "$ROOT" "$OUT/review"
+python3 -B balanced_matrix.py "$ROOT" "$OUT/matrix"
+python3 -B balanced_matrix.py "$OUT/matrix/dynamic.pending.json"
+python3 -B balanced_cache.py "$ROOT" "$OUT/cache"
+python3 -B balanced_startup.py "$ROOT" "$OUT/startup.json"
+python3 -B balanced_redraw.py "$ROOT" "$OUT/redraw"
+```
+
+The dynamic fixture keeps three background windows open at each width.
+All three reach a checkpoint before timing. One fixture writes at a time,
+in rotating order, for ten bursts per text and operation. PTY timestamps
+must show that the bursts never overlapped. The cache fixture reloads
+only a test process's temporary config with SIGUSR2. It checks fresh
+renders, immediate repeats and recovery after each change.
+
+Use a separate pair of foreground hosts for acceptance, prepared by adding
+`--foreground` to both `dynamic_probe.py` commands above.
+Foreground runs take focus. After independent review, set
+`KHMER_APPROVED_IMAGES` to the reviewed directory, then run
+`balanced_redraw.py "$FOREGROUND_ROOT" "$OUT/acceptance" --foreground`.
+The foreground runner checks all 15 references before launching, then
+checks 18 pt selection, copy and exact pixels in each mode before timing.
+A missing reference or pixel mismatch blocks the report. A budget warning
+returns a nonzero status and leaves the measurements available for diagnosis.

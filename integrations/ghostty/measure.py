@@ -60,7 +60,7 @@ def check_presentation(app, background):
             raise ValueError("Ghostty build does not match requested presentation mode")
 
 
-def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None, match_height=False, balanced=False):
+def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None, match_height=False, balanced=False, interleave=False):
     selection = case == "selection"
     env = dict(os.environ, GHOSTTY_LOG="stderr")
     for key in list(env):
@@ -68,6 +68,9 @@ def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None,
             del env[key]
     env["M2E_PHASE"] = "1" if phase else "0"
     script = Path(__file__).resolve()
+    env.pop("M6_INTERLEAVE", None)
+    if interleave:
+        env["M6_INTERLEAVE"] = "1"
     if dynamic:
         if not background or case not in ("dynamic", "scroll"):
             raise ValueError("dynamic probes require dedicated background builds")
@@ -104,8 +107,8 @@ def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None,
     return logs, size
 
 
-def measure(app, mode, case, out):
-    logs, size = launch(app, mode, case, out)
+def measure(app, mode, case, out, *, balanced=False, background=False):
+    logs, size = launch(app, mode, case, out, balanced=balanced, background=background)
     if case == "selection":
         samples = [(int(n), base64.b64decode(text).decode()) for n, text in
                    re.findall(r"M2E_SELECTION (\d+) ([A-Za-z0-9+/=]+)", logs)]

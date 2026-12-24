@@ -1,0 +1,842 @@
+{
+  "0/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "0/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "0/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "0/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "0/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "0/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "0/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "0/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "0/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "0/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "0/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "0/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "1/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "1/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "1/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "1/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "1/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "1/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "1/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "1/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "1/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "1/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "1/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "1/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "2/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "2/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "2/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "2/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "2/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "2/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "2/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "2/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "2/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "2/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "2/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "2/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "3/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "3/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "3/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "3/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "3/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "3/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "3/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "3/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "3/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "3/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "3/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "3/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "4/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "4/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "4/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "4/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "4/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "4/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "4/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "4/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "4/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "4/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "4/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "4/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "5/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "5/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "5/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "5/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "5/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "5/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "5/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "5/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "5/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "5/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "5/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "5/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "6/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "6/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "6/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "6/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "6/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "6/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "6/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "6/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "6/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "6/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "6/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "6/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "7/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "7/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "7/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "7/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "7/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "7/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "7/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "7/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "7/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "7/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "7/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "7/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "8/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "8/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "8/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "8/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "8/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "8/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "8/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "8/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "8/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "8/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "8/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "8/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "9/disabled-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "9/disabled-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "9/disabled-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "9/disabled-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ],
+  "9/shared-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "9/shared-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "ce4ffc6007aee6f98146c420b7e7104ff071c64c44d620af6a8c980306266a1b"
+  ],
+  "9/shared-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "79e75f864fc376de7dda8b6558fbe33756eb1e000510d4746b23a7a1226081e6"
+  ],
+  "9/shared-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "0301743a640668e8a8b9d274dc41d8f58d45c1f5861be6a050d92def465d9eaa"
+  ],
+  "9/stock-ascii.png": [
+    [
+      1200,
+      1000
+    ],
+    "0db39130ac56c4adeb6d9afb76ef2e5c35c9ed0a557fb3a13a2b655e58f53e78"
+  ],
+  "9/stock-mixed.png": [
+    [
+      1200,
+      1000
+    ],
+    "8c3c56372fb03a1a5882400efd3eb8508a94023c8524afadb2fb333cff481fef"
+  ],
+  "9/stock-dense.png": [
+    [
+      1200,
+      1000
+    ],
+    "331011e4aab40f74b9bbf1793b0020d69a319431b8e05e83900a2311aac88cd0"
+  ],
+  "9/stock-occupied.png": [
+    [
+      1200,
+      1000
+    ],
+    "82f5945c04e94f4705dfdcd4cdd881f277bd7c5e32219cdaa58c7a1673cf3047"
+  ]
+}

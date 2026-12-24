@@ -39,6 +39,19 @@ def configure(path):
     return size
 
 
+def gate(path, stage):
+    """Wait outside the measured interval for the other two hosts."""
+    if os.environ.get("M6_INTERLEAVE") != "1":
+        return
+    signal = path.with_suffix("." + stage)
+    signal.touch()
+    deadline = time.monotonic() + 35
+    while signal.exists():
+        if (path.parent / "abort").exists() or time.monotonic() > deadline:
+            raise TimeoutError(signal)
+        time.sleep(.01)
+
+
 def fixture(path):
     size = configure(path)
     spans = {}
@@ -52,6 +65,7 @@ def fixture(path):
         for op in OPS:
             times = []
             for trial in range(int(os.environ["M6_TRIALS"])):
+                gate(path, f"{text}-{op}-{trial}")
                 stamps = []
                 for i in range(COUNT):
                     line = lines[i % 2]
@@ -65,6 +79,7 @@ def fixture(path):
                     time.sleep(.020)
                 stamps.append(time.clock_gettime_ns(4))
                 times.append(stamps)
+            gate(path, f"{text}-{op}-done")
             spans[text][op] = times
             visual.checkpoint(path, text + "-" + op)
     path.with_suffix(".spans").write_text(json.dumps(spans))
