@@ -152,7 +152,41 @@ static void check_geometry(void) {
     assert(khmer_glyphs_at_v1(sources,5,gs,5,3,hits,3,&n)==KHMER_OK && n==1 && hits[0]==4);
 }
 
+static void check_bad_geometry(void) {
+    const uint8_t text[] = "Aក្រB";
+    khmer_cluster_t spans[5] = {{99,0,0,0}};
+    const uint32_t offsets[] = {0,1,1,2,3,4};
+    uint32_t hits[2] = {77,88};
+    size_t n;
+    for (size_t i = 0; i < sizeof(text)-1; i++) {
+        uint8_t corrupt[sizeof(text)];
+        memcpy(corrupt, text, sizeof(text));
+        corrupt[i] = 0xff;
+        n = SIZE_MAX;
+        assert(khmer_sources_v1(corrupt, sizeof(text)-1, offsets, 6, spans, 5, &n)
+               == KHMER_INVALID_ARGUMENT);
+        assert(n == 0 && spans[0].byte_start == 99);
+    }
+    for (size_t i = 0; i < 5; i++) {
+        uint32_t bad[6];
+        memcpy(bad, offsets, sizeof(bad));
+        bad[i] = UINT32_MAX;
+        n = SIZE_MAX;
+        assert(khmer_sources_v1(text, sizeof(text)-1, bad, 6, spans, 5, &n)
+               == KHMER_INVALID_ARGUMENT);
+        assert(n == 0 && spans[0].byte_start == 99);
+    }
+    assert(khmer_sources_v1(text, sizeof(text)-1, offsets, 6, spans, 5, &n) == KHMER_OK);
+    for (uint32_t i=5; i < 1024; i++) {
+        const khmer_glyph_t glyphs[] = {{0,1,0},{1,1,i}};
+        n = SIZE_MAX;
+        assert(khmer_glyphs_at_v1(spans,5,glyphs,2,0,hits,2,&n) == KHMER_INVALID_ARGUMENT);
+        assert(n == 0 && hits[0] == 77 && hits[1] == 88);
+    }
+}
+
 int main(void) {
+    check_bad_geometry();
     const uint16_t cursor = 10, selected[] = {0, 2};
     assert(khmer_available_padding_v1(4,10,KHMER_BEFORE,&cursor,NULL)==KHMER_BEFORE);
     assert(khmer_available_padding_v1(4,10,KHMER_BEFORE,&cursor,selected)==KHMER_NONE);

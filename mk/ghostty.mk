@@ -47,3 +47,8 @@ ghostty-interaction ghostty-horizontal: require-apps require-corpus ## Check cur
 ghostty-ink: require-apps require-corpus ## Measure sample 6 and its painted neighbour
 	@mkdir -p "$$(dirname "$(CAPTURES)")"
 	$(PYTHON) -B $(GHOSTTY)/corpus.py --auto --ink --repeats "$(REPEATS)" --points "$(POINTS)" "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"
+
+.PHONY: ghostty-neighbours
+ghostty-neighbours: require-apps require-corpus ## Compare both occupied neighbours for every corpus entry
+	@mkdir -p "$$(dirname "$(CAPTURES)")"
+	$(PYTHON) -B $(GHOSTTY)/corpus.py --auto --neighbours --repeats "$(REPEATS)" --points "$(POINTS)" "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"

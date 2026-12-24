@@ -27,18 +27,20 @@ def fixture(case, dimensions):
         os.write(1, (MIXED + "\r\n06  " + WORD + "\r\n" + WORD + "|\033[6;1H").encode())
         time.sleep(10)
         return
-    for i in range(100):
-        # Alternate the ASCII row marker so the grid changes, reusing Khmer runs.
+    cases = ("ascii", "mixed", "dense", "occupied") if case == "redraw" else (case,)
+    for index, name in enumerate(cases):
         word, count = {
             "ascii": ("abcdef", 19),
             "mixed": ("abc" + WORD, 11),
             "dense": (WORD, 19),
             "occupied": (WORD + "|", 16),
-        }[case]
-        line = str(i % 2) + "  " + word * count
-        frame = "\033[?2026h\033[H" + "\r\n".join([line] * 40) + "\033[?2026l"
-        os.write(1, frame.encode())
-        time.sleep(0.025)
+        }[name]
+        for i in range(60 if case == "redraw" else 100):
+            marker = chr(65 + 2 * index + i % 2) if case == "redraw" else str(i % 2)
+            line = marker + "  " + word * count
+            frame = "\033[?2026h\033[H" + "\r\n".join([line] * 40) + "\033[?2026l"
+            os.write(1, frame.encode())
+            time.sleep(0.020 if case == "redraw" else 0.025)
     time.sleep(0.25)
 
 
@@ -75,6 +77,31 @@ def measure(app, mode, case, out):
         copies = re.findall(r"M2E_COPY (\d)", logs)
         return dict(size=size, selections=samples, copies=copies, passed=copies == ["1"] * len(expected) and
                     [s for _, s in samples] == expected and samples[2][0] != samples[0][0])
+    if case == "redraw":
+        if size != [120, 40] or logs.count("M2E_GRID") != int(mode == "shared"):
+            raise ValueError("wrong grid or missing grid probe")
+        frames = [list(map(int, m)) for m in re.findall(
+            r"M2E_REDRAW (\d+) (\d+) (\d+) (\d+) (\d+)", logs)]
+        result = {}
+        for index, name in enumerate(("ascii", "mixed", "dense", "occupied")):
+            updates = []
+            previous = None
+            for marker, *frame in frames:
+                if (marker - 65) // 2 != index or marker == previous:
+                    continue
+                previous = marker
+                updates.append(frame)
+            if len(updates) < 50:
+                raise ValueError((name, "insufficient complete redraws", len(updates)))
+            if mode != "shared" or name == "ascii":
+                if any(any(f[1:]) for f in updates):
+                    raise ValueError("unexpected calls")
+            elif any(not f[1] or f[2] != f[3] for f in updates):
+                raise ValueError("inconsistent mapping or placement counters")
+            times = sorted(f[0] for f in updates[5:])
+            result[name] = dict(median_ns=statistics.median(times),
+                                p95_ns=times[math.ceil(.95 * len(times)) - 1], frames=updates)
+        return result
     frames = [list(map(int, m)) for m in re.findall(r"M2E_FRAME (\d+) (\d+) (\d+) (\d+)", logs)]
     if len(frames)<90 or size != [120,40]:
         raise ValueError((case, size, len(frames)))
@@ -87,10 +114,25 @@ if __name__ == "__main__":
     if sys.argv[1] == "fixture":
         fixture(sys.argv[2], Path(sys.argv[3]))
     else:
-        stock, candidate, folder = sys.argv[1:]
+        stock, candidate, folder = sys.argv[1:4]
         out = Path(folder)
         out.mkdir()
         report = {}
+        if sys.argv[4:] == ["--redraw"]:
+            modes = [("stock", stock), ("disabled", candidate), ("shared", candidate)]
+            for trial in range(5):
+                sub = out / str(trial)
+                sub.mkdir()
+                report[trial] = {}
+                for mode, app in modes:
+                    result = measure(app, mode, "redraw", sub)
+                    report[trial][mode] = result
+                    print(trial, mode, [item["p95_ns"] for item in result.values()], flush=True)
+                    (out / "report.json").write_text(json.dumps(report) + "\n")
+                modes = modes[1:] + modes[:1]
+            sys.exit(0)
+        if sys.argv[4:]:
+            raise SystemExit("expected optional --redraw")
         for case in ("selection", "ascii", "mixed", "dense", "occupied"):
             for mode, app in (("stock", stock), ("disabled", candidate), ("shared", candidate)):
                 result = measure(app, mode, case, out)

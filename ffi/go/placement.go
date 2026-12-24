@@ -28,18 +28,23 @@ var _ struct {
 var _ [C.sizeof_khmer_scalar_t]byte = [unsafe.Sizeof(placement.Scalar{})]byte{}
 var _ [C.sizeof_khmer_glyph_t]byte = [unsafe.Sizeof(placement.Glyph{})]byte{}
 
+// Call directly via defer so a recoverable Go panic cannot unwind into
+// the host. Callers must discard output after KHMER_INTERNAL.
+func recoverCount(required *C.size_t, status *C.int32_t) {
+	if recover() != nil {
+		*required = 0
+		*status = C.KHMER_INTERNAL
+	}
+}
+
 //export khmer_place_v1
 func khmer_place_v1(p *C.khmer_input_scalar, n C.size_t, g *C.khmer_input_glyph, m C.size_t, cell C.double, cols C.uint16_t, side, mode C.uint8_t, dst *C.double, cap C.size_t, required *C.size_t) (status C.int32_t) {
 	if required == nil {
 		return C.KHMER_INVALID_ARGUMENT
 	}
 	*required = 0
-	defer func() {
-		if recover() != nil {
-			*required = 0
-			status = C.KHMER_INTERNAL
-		}
-	}()
+	defer recoverCount(required, &status)
+
 	if p == nil || g == nil || n == 0 || m == 0 || (dst == nil && cap != 0) || side > C.KHMER_CONTAINED || mode > C.KHMER_AUTO {
 		return C.KHMER_INVALID_ARGUMENT
 	}
@@ -89,11 +94,12 @@ func khmer_row_metrics_v1(height, baseline C.uint32_t, ascent, descent, em C.dou
 }
 
 //export khmer_sources_v1
-func khmer_sources_v1(text *C.khmer_input_byte, length C.size_t, offsets *C.khmer_input_column, count C.size_t, dst *C.khmer_cluster_t, capacity C.size_t, required *C.size_t) C.int32_t {
+func khmer_sources_v1(text *C.khmer_input_byte, length C.size_t, offsets *C.khmer_input_column, count C.size_t, dst *C.khmer_cluster_t, capacity C.size_t, required *C.size_t) (status C.int32_t) {
 	if required == nil {
 		return C.KHMER_INVALID_ARGUMENT
 	}
 	*required = 0
+	defer recoverCount(required, &status)
 	if text == nil || offsets == nil || count < 2 || (dst == nil && capacity != 0) {
 		return C.KHMER_INVALID_ARGUMENT
 	}
@@ -118,11 +124,12 @@ func khmer_sources_v1(text *C.khmer_input_byte, length C.size_t, offsets *C.khme
 }
 
 //export khmer_glyphs_at_v1
-func khmer_glyphs_at_v1(sources *C.khmer_input_span, n C.size_t, glyphs *C.khmer_input_glyph, m C.size_t, cell C.uint32_t, dst *C.uint32_t, capacity C.size_t, required *C.size_t) C.int32_t {
+func khmer_glyphs_at_v1(sources *C.khmer_input_span, n C.size_t, glyphs *C.khmer_input_glyph, m C.size_t, cell C.uint32_t, dst *C.uint32_t, capacity C.size_t, required *C.size_t) (status C.int32_t) {
 	if required == nil {
 		return C.KHMER_INVALID_ARGUMENT
 	}
 	*required = 0
+	defer recoverCount(required, &status)
 	if (sources == nil && n != 0) || (glyphs == nil && m != 0) || (dst == nil && capacity != 0) {
 		return C.KHMER_INVALID_ARGUMENT
 	}

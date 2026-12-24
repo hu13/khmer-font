@@ -63,7 +63,11 @@ def show(source, prefix):
             bar = ("|", "\033[36m|\033[0m", "\033[1m|\033[0m", "\033[3m|\033[0m")[page]
             lines = [word + bar, word + "  X", "      " + bar, word, "ក្រ"]
             text = "\033[?25l\033[2J\033[H" + "\r\n".join(lines) + "\033[9;35H"
-        os.write(1, text.encode())
+        if os.environ.get("KTE_NEIGHBOURS") == "1":
+            from neighbours import draw
+            draw(rows, page, prefix)
+        else:
+            os.write(1, text.encode())
         ready = Path(f"{prefix}{page}.ready")
         ready.touch()
         for _ in range(700):
@@ -125,7 +129,7 @@ dlg.querySelector('button').onclick=()=>dlg.close();
 
 
 
-def capture(base, patched, source, out, natural=False, extra_height=0, *, repeats=0, points=18, style="regular", auto=False, family=None, interaction=False, matrix=False, ink=False):
+def capture(base, patched, source, out, natural=False, extra_height=0, *, repeats=0, points=18, style="regular", auto=False, family=None, interaction=False, matrix=False, ink=False, borderless=False, neighbours=False, stock_neighbours=False):
     if repeats:
         from PIL import Image, ImageChops
     out.mkdir()
@@ -137,6 +141,8 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
     grid_rows = 12 if points == 32 or family == "Khmer Sangam MN" else 14
     dimensions = None
     modes = ["embedded"] * repeats if repeats else ("baseline", "off", "mapping", "embedded")
+    if stock_neighbours:
+        modes = ["baseline"] * repeats
     for attempt, mode in enumerate(modes):
         label = f"run{attempt}-" if repeats else mode
         env = dict(os.environ, GHOSTTY_LOG="stderr")
@@ -149,6 +155,7 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
         if natural and mode == "embedded":
             env["KHMER_NATURAL"] = "1"
         env["KTE_LIVE_STYLE"] = style
+        env["KTE_NEIGHBOURS"] = "1" if neighbours else "0"
         env["KTE_INK"] = "1" if ink else "0"
         env["KTE_MATRIX"] = "1" if matrix else "0"
         env["KTE_INTERACTION"] = "1" if interaction else "0"
@@ -161,7 +168,8 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
             "--window-width=56", f"--window-height={grid_rows}", f"--font-size={points}",
             "--window-inherit-font-size=false", "--resize-overlay=never",
             *([f"--font-codepoint-map=U+1780-U+17FF={family}"] if family else []),
-            *(["--window-decoration=none"] if natural else []),
+            *(["--window-padding-x=0", "--window-padding-y=0"] if neighbours or ink else []),
+            *(["--window-decoration=none"] if natural or borderless else []),
             *([f"--adjust-cell-height={extra_height}%"] if extra_height else []),
             "-e", "/bin/zsh", "-f", "-c", 'exec /usr/bin/python3 "$@"',
             "fixture", here, "--show", source, out / label,
@@ -218,7 +226,7 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
                     app.kill()
         if mode in ("mapping", "embedded") and "khmer-poc: groups=1" not in (out / f"{label}.log").read_text():
             raise RuntimeError(f"Missing mapping trace in {mode}")
-        if repeats:
+        if repeats and not stock_neighbours:
             log_text = (out / f"{label}.log").read_text()
             if auto and "auto_rows=true" not in log_text:
                 raise RuntimeError("Missing grid measurement")
@@ -237,6 +245,20 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
                     differences.append((run, page, boxes))
         if differences:
             raise RuntimeError(f"Decoded pixel changes {differences}")
+        if neighbours:
+            from neighbours import check
+            report = check(out, grid_rows, repeats)
+            (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
+            orphan = {k: report[k] for k in ("24", "25")}
+            print("Raw isolated mark differences (no independent base)", orphan)
+            changed = {k: v for k, v in report.items() if k not in orphan and any(v)}
+            if stock_neighbours:
+                print("Stock control differences", changed)
+                return
+            if changed:
+                raise ValueError(f"Changed neighbour cells {changed}")
+            print("32 unmodified entries and 2 additional base-plus-mark cases matched on both sides")
+            return
         if ink:
             from clearance import check_occupied_ink, occupied_ink
             report = occupied_ink(out, grid_rows)
@@ -307,6 +329,7 @@ if __name__ == "__main__":
         parser.add_argument("paths", type=Path, nargs=4, metavar="PATH",
                             help="stock executable, patched executable, KTE corpus, new results folder")
         parser.add_argument("--natural", action="store_true")
+        parser.add_argument("--borderless", action="store_true", help="exclude app title bars when comparing the original fit mode")
         parser.add_argument("--extra-height", type=int, default=0)
         parser.add_argument("--repeats", type=int, choices=range(2, 11))
         parser.add_argument("--auto", action="store_true")
@@ -315,14 +338,16 @@ if __name__ == "__main__":
         parser.add_argument("--family", choices=("Khmer MN", "Khmer Sangam MN"))
         probes = parser.add_mutually_exclusive_group()
         probes.add_argument("--interaction", action="store_true")
+        probes.add_argument("--stock-neighbours", action="store_true")
+        probes.add_argument("--neighbours", action="store_true")
         probes.add_argument("--ink", action="store_true")
         probes.add_argument("--matrix", action="store_true")
         args = parser.parse_args()
-        if (args.interaction or args.matrix or args.ink) and not (args.auto and args.repeats):
+        if (args.interaction or args.matrix or args.ink or args.neighbours or args.stock_neighbours) and not (args.auto and args.repeats):
             parser.error("live probes require --auto and --repeats")
         if (args.auto or args.family or args.points != 18 or args.style != "regular") and not args.repeats:
             parser.error("live metrics and styles require --repeats")
         if args.auto and args.extra_height:
             parser.error("automatic rows require unmodified height")
         capture(*(p.resolve() for p in args.paths), natural=args.natural or bool(args.repeats), extra_height=args.extra_height,
-                repeats=args.repeats, interaction=args.interaction, matrix=args.matrix, ink=args.ink, auto=args.auto, family=args.family, points=args.points, style=args.style)
+                repeats=args.repeats, borderless=args.borderless, neighbours=args.neighbours or args.stock_neighbours, stock_neighbours=args.stock_neighbours, interaction=args.interaction, matrix=args.matrix, ink=args.ink, auto=args.auto, family=args.family, points=args.points, style=args.style)

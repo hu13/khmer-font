@@ -9,11 +9,11 @@ fn now() i64 {
 }
 
 pub fn main() void {
-    const Quad = struct { grid_pos: [2]u16, bearings: [2]i16, glyph_size: [2]u32, fit_x: u8 = 255, atlas: enum { grayscale, color } = .grayscale };
+    const Quad = struct { grid_pos: [2]u16, bearings: [2]i16, glyph_size: [2]u32, fit_x: u8 = 255, bools: struct { khmer_scaled: bool = false } = .{}, atlas: enum { grayscale, color } = .grayscale };
     inline for (.{ 6, 62 }) |n| {
         var original: [n]Quad = undefined;
         for (&original, 0..) |*q, i| q.* = .{ .grid_pos = .{ @intCast(i), 0 }, .bearings = .{ 0, 12 }, .glyph_size = .{ 20, 14 } };
-        for ([_]u32{ 20, 29 }) |width| {
+        for ([_]u32{ 20, 29, 220 }) |width| {
             original[n - 1].glyph_size[0] = width;
             std.debug.print("{d} quads final width {d} ns/run", .{ n, width });
             for (0..5) |_| {

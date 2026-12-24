@@ -1,37 +1,103 @@
-// Metal uses an 8-bit horizontal scale with 255 denoting native size.
-// Only transform complete runs of text quads in the transient row buffer.
+// Resolve transient text quads before the row is submitted to Metal.
 const std = @import("std");
 
-pub fn contain(quads: anytype, start: u16, columns: u16, cell: u32) bool {
-    if (quads.len == 0 or quads.len > 512 or columns == 0 or cell == 0 or cell > 32767 / @as(u32, columns)) return false;
+pub const Result = enum { unchanged, translated, scaled, fallback };
+
+// On incomplete or unsupported runs, keep each emitted quad inside the
+// allowed columns. Preserve its entire bitmap where possible. If the
+// bitmap alone exceeds the span, crop only its transient texture extent.
+fn bound(quads: anytype, start: u16, columns: u16, cell: u32) void {
+    const room = @as(i64, columns) * cell;
+    for (quads) |*q| {
+        const anchor = (@as(i64, q.grid_pos[0]) - start) * cell;
+        const width = @min(@as(i64, q.glyph_size[0]), room);
+        const lo = @max(-anchor, std.math.minInt(i16));
+        const hi = @min(room - width - anchor, std.math.maxInt(i16));
+        if (lo > hi) {
+            // A very distant anchor can only represent a partial bitmap.
+            q.bearings[0] = std.math.minInt(i16);
+            q.glyph_size[0] = @intCast(@max(0, room - anchor - std.math.minInt(i16)));
+        } else {
+            q.bearings[0] = @intCast(std.math.clamp(@as(i64, q.bearings[0]), lo, hi));
+            q.glyph_size[0] = @intCast(width);
+        }
+    }
+}
+
+fn fallback(quads: anytype, start: u16, columns: u16, cell: u32) Result {
+    bound(quads, start, columns, cell);
+    return .fallback;
+}
+
+// Inputs are fresh, unscaled quads with grid anchors in [start,start+columns).
+pub fn contain(quads: anytype, start: u16, columns: u16, cell: u32) Result {
+    if (quads.len == 0) return .unchanged;
+    if (quads.len > 512 or columns == 0 or cell == 0 or cell > 32767 / @as(u32, columns)) return fallback(quads, start, columns, cell);
     const room: i32 = @intCast(cell * columns);
-    var right: i32 = 0;
-    var left: i32 = 0;
+    var left: i32 = std.math.maxInt(i32);
+    var right: i32 = std.math.minInt(i32);
     for (quads) |q| {
-        if (q.atlas != .grayscale or q.fit_x != 255 or q.glyph_size[0] > 32767 or
-            q.grid_pos[0] < start or q.grid_pos[0] - start >= columns) return false;
+        if (q.atlas != .grayscale or q.fit_x != 255 or q.glyph_size[0] > 32767) return fallback(quads, start, columns, cell);
         const x = @as(i32, @intCast((q.grid_pos[0] - start) * cell)) + q.bearings[0];
         left = @min(left, x);
         right = @max(right, x + @as(i32, @intCast(q.glyph_size[0])));
     }
-    if (right <= room) return false;
-    // Reserve one device pixel for rounding. Never crush a narrow cluster.
+    if (left >= 0 and right <= room) return .unchanged;
+    // Translate a fitting group without changing internal spacing.
+    if (right - left <= room) {
+        const shift = if (left < 0) -left else room - right;
+        for (quads) |*q| q.bearings[0] = @intCast(@as(i32, q.bearings[0]) + shift);
+        return .translated;
+    }
     const scale = @divTrunc((room - 1) * 255, right - left);
-    if (scale < 230) return false;
+    if (scale < 230) return fallback(quads, start, columns, cell);
     for (quads) |*q| {
         const anchor: i32 = @intCast((q.grid_pos[0] - start) * cell);
         const x = anchor + q.bearings[0] - left;
         q.bearings[0] = @intCast(@divTrunc(x * scale + 127, 255) - anchor);
         q.fit_x = @intCast(scale);
+        q.bools.khmer_scaled = true;
     }
-    return true;
+    return .scaled;
 }
+
+// Keep indices across row reallocations. Flush a pending segment before
+// crossing a decoration or a run boundary, and on early row termination.
+pub const Batch = struct {
+    first: usize = 0,
+    end: usize = 0,
+    start: u16 = 0,
+    columns: u16 = 0,
+
+    pub fn flush(self: *Batch, row: anytype, cell: u32) void {
+        if (self.first == self.end) return;
+        bound(row[self.first..self.end], self.start, self.columns, cell);
+        self.first = self.end;
+    }
+
+    pub fn append(self: *Batch, row: anytype, first: usize, start: u16, columns: u16, cell: u32, complete: bool, last: bool) void {
+        if (self.end != first or self.start != start or self.columns != columns) self.flush(row, cell);
+        if (self.first == self.end) {
+            self.first = first;
+            self.start = start;
+            self.columns = columns;
+        }
+        self.end = row.len;
+        if (!complete) {
+            self.flush(row, cell);
+        } else if (last) {
+            _ = contain(row[self.first..self.end], start, columns, cell);
+            self.first = self.end;
+        }
+    }
+};
 
 const TestQuad = struct {
     grid_pos: [2]u16,
     bearings: [2]i16,
     glyph_size: [2]u32,
     fit_x: u8 = 255,
+    bools: struct { khmer_scaled: bool = false } = .{},
     atlas: enum { grayscale, color } = .grayscale,
 };
 
@@ -42,7 +108,7 @@ test "whole run shares one scale, preserving source columns and stacked marks" {
         .{ .grid_pos = .{ 9, 1 }, .bearings = .{ 0, 31 }, .glyph_size = .{ 14, 8 } },
     };
     const old = q;
-    try std.testing.expect(contain(&q, 4, 6, 22));
+    try std.testing.expect(contain(&q, 4, 6, 22) == .scaled);
     try std.testing.expectEqual(q[1].bearings[0], q[2].bearings[0]);
     for (q, old) |a, b| {
         try std.testing.expectEqual(q[0].fit_x, a.fit_x);
@@ -52,21 +118,48 @@ test "whole run shares one scale, preserving source columns and stacked marks" {
         const x = @as(i32, a.grid_pos[0] - 4) * 22 + a.bearings[0];
         try std.testing.expect(x >= 0 and x * 255 + @as(i32, @intCast(a.glyph_size[0])) * a.fit_x <= 132 * 255);
     }
-    const fitted = q;
-    try std.testing.expect(!contain(&q, 4, 6, 22));
-    try std.testing.expectEqualDeep(fitted, q);
 }
 
-test "native fit, excessive shrink and unsupported inputs are atomic" {
-    const quad: TestQuad = .{ .grid_pos = .{ 0, 0 }, .bearings = .{ 0, 10 }, .glyph_size = .{ 22, 12 } };
-    var q = [_]TestQuad{ quad, quad };
-    const old = q;
-    try std.testing.expect(!contain(&q, 0, 1, 22));
-    try std.testing.expect(!contain(&q, 0, 1, 10));
-    try std.testing.expect(!contain(&q, 0, 0, 22));
-    try std.testing.expect(!contain(&q, 0, 1, 32768));
-    try std.testing.expectEqualDeep(old, q);
-    q[1].atlas = .color;
-    try std.testing.expect(!contain(&q, 0, 1, 21));
-    try std.testing.expectEqual(@as(u8, 255), q[0].fit_x);
+fn quad(col: u16, bearing: i16, width: u32) TestQuad {
+    return .{ .grid_pos = .{ col, 1 }, .bearings = .{ bearing, 12 }, .glyph_size = .{ width, 14 } };
+}
+
+test "admitted advances with larger ink cannot overrun 132px" {
+    var q = [_]TestQuad{ quad(0, 0, 22), quad(5, -2, 38) };
+    try std.testing.expect(contain(&q, 0, 6, 22) == .fallback);
+    try std.testing.expectEqual(@as(i16, -16), q[1].bearings[0]);
+    try std.testing.expectEqual(@as(u32, 38), q[1].glyph_size[0]);
+    try std.testing.expect(!q[1].bools.khmer_scaled);
+}
+
+test "negative left bearing with spare room translates the whole group" {
+    var q = [_]TestQuad{ quad(4, -2, 22), quad(9, -2, 20) };
+    try std.testing.expect(contain(&q, 4, 6, 22) == .translated);
+    for (q) |g| try std.testing.expectEqual(@as(i16, 0), g.bearings[0]);
+}
+
+test "partial, interrupted and abandoned batches never transform decorations" {
+    var q = [_]TestQuad{ quad(0, -4, 20), quad(1, -5, 33), quad(5, -2, 38), quad(6, -3, 18) };
+    var batch: Batch = .{};
+    const decoration = q[1];
+    batch.append(q[0..1], 0, 0, 6, 22, true, false);
+    batch.append(q[0..3], 2, 0, 6, 22, false, true);
+    try std.testing.expectEqualDeep(decoration, q[1]);
+    try std.testing.expectEqual(@as(i16, 0), q[0].bearings[0]);
+    try std.testing.expectEqual(@as(i16, -16), q[2].bearings[0]);
+    batch.append(&q, 3, 6, 1, 22, true, false);
+    batch.flush(&q, 22);
+    try std.testing.expectEqual(@as(i16, 0), q[3].bearings[0]);
+}
+
+test "unsupported color, oversize and large counts retain bounded ink" {
+    var q: [513]TestQuad = undefined;
+    for (&q) |*g| g.* = quad(0, -3, 30);
+    q[0].atlas = .color;
+    try std.testing.expect(contain(q[0..1], 0, 1, 22) == .fallback);
+    try std.testing.expect(contain(&q, 0, 1, 22) == .fallback);
+    for (q) |g| {
+        try std.testing.expectEqual(@as(i16, 0), g.bearings[0]);
+        try std.testing.expectEqual(@as(u32, 22), g.glyph_size[0]);
+    }
 }
