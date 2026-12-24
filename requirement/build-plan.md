@@ -138,6 +138,13 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 
 [Build instructions](../integrations/ghostty/poc.md#go-free-zig-experiment) · [First upstream candidate](ghostty-contribution-plan.md) · [Performance #12](https://github.com/hu13/khmer-font/issues/12) · [Upstream preparation #28](https://github.com/hu13/khmer-font/issues/28)
 
+**2026-12-24 status** — [Local results and raw samples](../benchmarks/results/zig-native/README.md) cover Ghostty `3b9972e` on Apple M4 Pro with macOS 27.2.1. Z1–Z3 passed locally. A standalone Zig host is now feasible without changing the default Go experiment. The older reference still depends on Go.
+
+- **Z4 partial** — All 34 corpus inputs, 15 capture pairs and seven selection and copy cases matched Go. Two enabled 8 pt redraws (mixed and dense) differ from earlier approved images. Keep native-speaker review and [broader interaction checks](https://github.com/hu13/khmer-font/issues/19) open.
+- **Z5 diagnostic only** — Zig reduced uncached mapping time. Warm mapping was unchanged. Dense 80-column scroll p95 exceeded both controls in one batch. Repeat under M6 before deciding on defaults. Full invalidation and [Linux checks](https://github.com/hu13/khmer-font/issues/22) remain open.
+- **Z6 ready for review** — The local Apple silicon ZIP passed extraction, signing, configuration and pager checks. The project owner’s visual review is pending.
+- **Z7 open** — First reproduce a specific defect on stock Ghostty and isolate a minimal test and fix under [#28](https://github.com/hu13/khmer-font/issues/28).
+
 | Step | Exit evidence |
 | --- | --- |
 | Z1 · Native placement | Reuse the Zig phrase pen, row metrics and ink bounds. Replay automatic, natural, contained and fallback fixtures. |
