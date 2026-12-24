@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Khmer type size in Ghostty</title>
+<style>
+*{box-sizing:border-box}
+body{margin:40px auto;max-width:1344px;padding:0 20px;background:#171a1f;color:#f4f6f7;font:16px/1.5 system-ui}
+h1,h2,p{margin:0 0 12px}
+h1{font-size:26px}
+h2{font-size:19px}
+p{color:#c6cdd5}
+main{display:flex;flex-wrap:wrap;gap:24px;margin:32px 0}
+section{flex:1 1 490px;min-width:0}
+a{color:#8fdfce}
+figure{margin:0 0 14px;overflow:auto;background:#272b33}
+img{display:block;max-width:none;width:225%;height:auto}
+.frame{aspect-ratio:640/780;width:100%;overflow:hidden}
+
+</style>
+<h1>Khmer type size in Ghostty</h1>
+<p>15 pt · 2× display · Corpus lines 26–32</p>
+<main>
+<section>
+<h2>Uniform · 40 px rows</h2>
+<p>The same ក is 12 pixels tall across all eight samples.</p>
+<figure><div class="frame"><img src="../uniform/uniform.png" alt="Uniform rendering of the seven lines and repeated base letter"></div></figure>
+<a href="../uniform/uniform.png">Full Uniform capture</a>
+</section>
+<section>
+<h2>Balanced · 48 px rows</h2>
+<p>All eight copies of ក are 15 pixels tall on the same baseline.</p>
+<figure><div class="frame"><img src="shared-review.png" alt="Balanced rendering of the seven lines and repeated base letter"></div></figure>
+<a href="shared-review.png">Full Balanced capture</a>
+</section>
+</main>
+<p>Each lower row starts with the same letter followed by a different combination. Both screenshots use the same display scale. Balanced also adds 20% to the spacing of English rows.</p>
+</html>

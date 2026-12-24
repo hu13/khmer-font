@@ -10,6 +10,13 @@ def samples(rows):
 
 
 class DynamicTest(unittest.TestCase):
+    def test_balanced_rejects_unadjusted_grid(self):
+        from dynamic import check_balanced_frame
+        for width in (80, 160):
+            check_balanced_frame((width * 10, 1000), width)
+            with self.assertRaises(ValueError):
+                check_balanced_frame((width * 10, 840), width)
+
     def test_one_batch_cannot_qualify_for_m6(self):
         from dynamic_report import summarize_batches
         trial = samples(40)[:1]

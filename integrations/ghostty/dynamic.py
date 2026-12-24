@@ -71,6 +71,12 @@ def fixture(path):
     time.sleep(.25)
 
 
+def check_balanced_frame(size, width):
+    # Pinned macOS 8 pt, 2x fixture. A missing config yields 840 px instead.
+    if tuple(size) != (width * 10, 1000):
+        raise ValueError(f"unexpected Balanced frame dimensions {size}")
+
+
 def run(root, out, trials, *, balanced=False):
     if trials < 1:
         raise ValueError("expected at least one trial")
@@ -94,6 +100,8 @@ def run(root, out, trials, *, balanced=False):
                 raise ValueError((mode, size))
             for text in TEXT:
                 ref = visual.pixels(folder / f"{mode}-{text}-initial.png")
+                if balanced:
+                    check_balanced_frame(ref[0], width)
                 for op in OPS:
                     if visual.pixels(folder / f"{mode}-{text}-{op}.png") != ref:
                         raise ValueError((mode, width, text, op, "changed pixels"))
