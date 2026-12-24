@@ -20,6 +20,6 @@ cp bindings/zig/layout.zig "$host/src/font/shaper/khmer_layout.zig"
 cp bindings/zig/ink.zig "$host/src/font/shaper/khmer_ink.zig"
 git -C "$host" apply "$patch"
 git -C "$host" apply "$PWD/integrations/ghostty/ink.patch"
-if [ "${KHMER_SHARED:-0}" = 1 ]; then
+if [ "${KHMER_SHARED:-1}" = 1 ]; then
     git -C "$host" apply "$PWD/integrations/ghostty/shared.patch"
 fi

@@ -1,4 +1,4 @@
-"""Compare four native Ghostty modes on the pinned KTE corpus (macOS)."""
+"""Compare stock Ghostty and the shared engine on the pinned KTE corpus (macOS)."""
 import hashlib
 import json
 import os
@@ -78,12 +78,15 @@ def show(source, prefix):
             raise TimeoutError("No capture acknowledgement")
 
 
-def comparison(out, natural=False, extra_height=0):
+def comparison(out, natural=False, extra_height=0, auto=False):
     """Bundle the original screenshots so the demo also works offline."""
     import base64
 
     candidate = "Ghostty + natural advances" if natural else "Ghostty + Go fitting"
     spacing = f"+{extra_height}% cell height" if extra_height else "Default spacing"
+    if auto:
+        candidate = "Ghostty + shared engine"
+        spacing = "Stock rows vs automatic Khmer rows"
     sections = []
     titles = ("Words and numbers", "Sentences and wrapping", "Stacks and marks", "Mixed scripts")
     for i, (start, end) in enumerate(PAGES):
@@ -140,11 +143,21 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
     # page has 12 rows and no trailing newline.
     grid_rows = 12 if points == 32 or family == "Khmer Sangam MN" else 14
     dimensions = None
-    modes = ["embedded"] * repeats if repeats else ("baseline", "off", "mapping", "embedded")
+    full = os.environ.get("KHMER_FULL_MATRIX") == "1"
+    modes = ("baseline", "off", "mapping", "embedded") if full else ("baseline", "embedded")
+    if repeats:
+        modes = ["embedded"] * repeats
+    if not full:
+        natural = True
+        auto = not extra_height
     if stock_neighbours:
         modes = ["baseline"] * repeats
     for attempt, mode in enumerate(modes):
+        if auto:
+            # Stock and automatic Khmer rows have different pixel heights.
+            dimensions = None
         label = f"run{attempt}-" if repeats else mode
+        print("Testing", mode if full else {"baseline": "stock", "embedded": "shared"}[mode], flush=True)
         env = dict(os.environ, GHOSTTY_LOG="stderr")
         for flag in ("KHMER_POC", "KHMER_POC_FAIL", "KHMER_POC_TRACE", "KHMER_MAPPING_ONLY", "KHMER_NATURAL", "KHMER_AUTO_ROWS"):
             env.pop(flag, None)
@@ -159,10 +172,13 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
         env["KTE_INK"] = "1" if ink else "0"
         env["KTE_MATRIX"] = "1" if matrix else "0"
         env["KTE_INTERACTION"] = "1" if interaction else "0"
-        if auto:
+        if auto and mode == "embedded":
             env["KHMER_AUTO_ROWS"] = "1"
+        title = {"baseline": "Stock", "off": "Disabled", "mapping": "Mapping only",
+                 "embedded": "Shared" if auto else ("Natural" if natural else "Legacy fit")}[mode]
+        title = f"Ghostty · {title} · {points} pt"
         args = [
-            base if mode == "baseline" else patched,
+            base if mode == "baseline" else patched, "--title=" + title,
             "--config-default-files=false", "--window-save-state=never",
             "--shell-integration=none", "--quit-after-last-window-closed=true",
             "--window-width=56", f"--window-height={grid_rows}", f"--font-size={points}",
@@ -177,6 +193,7 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
         with (out / f"{label}.log").open("w") as log, subprocess.Popen(
             args, env=env, stdout=log, stderr=subprocess.STDOUT
         ) as app:
+            badge = subprocess.Popen([helper, str(app.pid), title], stdout=subprocess.DEVNULL)
             try:
                 for index in range(len(PAGES)):
                     prefix = out / f"{label}{index}"
@@ -224,9 +241,12 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
             finally:
                 if app.poll() is None:
                     app.kill()
+                if badge.poll() is None:
+                    badge.terminate()
+                badge.wait(timeout=5)
         if mode in ("mapping", "embedded") and "khmer-poc: groups=1" not in (out / f"{label}.log").read_text():
             raise RuntimeError(f"Missing mapping trace in {mode}")
-        if repeats and not stock_neighbours:
+        if (repeats or auto) and mode == "embedded":
             log_text = (out / f"{label}.log").read_text()
             if auto and "auto_rows=true" not in log_text:
                 raise RuntimeError("Missing grid measurement")
@@ -309,7 +329,9 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
         return
     if natural and "khmer-poc: natural=true" not in (out / "embedded.log").read_text():
         raise RuntimeError("Natural advance probe did not reach Core Text")
-    comparison(out, natural, extra_height)
+    comparison(out, natural, extra_height, auto)
+    if not full:
+        return
     for i, (start, end) in enumerate(PAGES):
         def read(mode):
             return (out / f"{mode}{i}.png").read_bytes()

@@ -11,6 +11,8 @@ import sys
 import time
 import termios
 
+import visual
+
 WORD = "សក្តានុពល"
 MIXED = "Aក្រB"
 
@@ -26,6 +28,7 @@ def fixture(case, dimensions):
     if case == "selection":
         os.write(1, (MIXED + "\r\n06  " + WORD + "\r\n" + WORD + "|\033[6;1H").encode())
         time.sleep(10)
+        visual.checkpoint(dimensions, case)
         return
     cases = ("ascii", "mixed", "dense", "occupied") if case == "redraw" else (case,)
     for index, name in enumerate(cases):
@@ -38,9 +41,12 @@ def fixture(case, dimensions):
         for i in range(60 if case == "redraw" else 100):
             marker = chr(65 + 2 * index + i % 2) if case == "redraw" else str(i % 2)
             line = marker + "  " + word * count
-            frame = "\033[?2026h\033[H" + "\r\n".join([line] * 40) + "\033[?2026l"
+            # A shorter workload must not inherit the previous right edge.
+            clear = "\033[2J" if i == 0 else ""
+            frame = "\033[?2026h" + clear + "\033[H" + "\r\n".join([line] * 40) + "\033[?2026l"
             os.write(1, frame.encode())
             time.sleep(0.020 if case == "redraw" else 0.025)
+        visual.checkpoint(dimensions, name)
     time.sleep(0.25)
 
 
@@ -56,7 +62,8 @@ def measure(app, mode, case, out):
         env["M2E_SELECTION"] = "1"
     prefix = out / (mode + "-" + case)
     dimensions = prefix.with_suffix(".json")
-    args = [app, "--config-default-files=false", "--window-save-state=never",
+    title = f"Ghostty · {mode.title()} · {case} · {18 if selection else 8} pt"
+    args = [app, "--title=" + title, "--config-default-files=false", "--window-save-state=never",
             "--shell-integration=none", "--quit-after-last-window-closed=true",
             "--window-decoration=none", "--window-vsync=false", "--resize-overlay=never",
             "--window-padding-x=0", "--window-padding-y=0", "--window-inherit-font-size=false",
@@ -65,7 +72,8 @@ def measure(app, mode, case, out):
             "--window-height=" + ("9" if selection else "40"),
             "-e", "/usr/bin/python3", str(Path(__file__).resolve()), "fixture", case, str(dimensions)]
     with prefix.with_suffix(".log").open("wb") as log:
-        subprocess.run(args, env=env, stdout=log, stderr=log, check=True, timeout=30)
+        helper = (out.parent if case == "redraw" else out) / "window"
+        visual.run_window(args, env, log, helper, title, dimensions, case, mode)
     logs = prefix.with_suffix(".log").read_text(errors="replace")
     size = json.loads(dimensions.read_text())
     if selection:
@@ -117,9 +125,12 @@ if __name__ == "__main__":
         stock, candidate, folder = sys.argv[1:4]
         out = Path(folder)
         out.mkdir()
+        subprocess.run(["swiftc", Path(__file__).with_name("window.swift"), "-o", out / "window"], check=True)
         report = {}
+        modes = [("stock", stock), ("shared", candidate)]
+        if os.environ.get("KHMER_FULL_MATRIX") == "1":
+            modes.insert(1, ("disabled", candidate))
         if sys.argv[4:] == ["--redraw"]:
-            modes = [("stock", stock), ("disabled", candidate), ("shared", candidate)]
             for trial in range(5):
                 sub = out / str(trial)
                 sub.mkdir()
@@ -127,18 +138,19 @@ if __name__ == "__main__":
                 for mode, app in modes:
                     result = measure(app, mode, "redraw", sub)
                     report[trial][mode] = result
-                    print(trial, mode, [item["p95_ns"] for item in result.values()], flush=True)
-                    (out / "report.json").write_text(json.dumps(report) + "\n")
+                    print("Pending visual review", trial, mode, [item["p95_ns"] for item in result.values()], flush=True)
+                    (out / "timings.pending.json").write_text(json.dumps(report) + "\n")
                 modes = modes[1:] + modes[:1]
+            visual.validate(out, modes, True)
             sys.exit(0)
         if sys.argv[4:]:
             raise SystemExit("expected optional --redraw")
         for case in ("selection", "ascii", "mixed", "dense", "occupied"):
-            for mode, app in (("stock", stock), ("disabled", candidate), ("shared", candidate)):
+            for mode, app in modes:
                 result = measure(app, mode, case, out)
                 report[mode + "-" + case] = result
-                print(mode, case, {k:v for k,v in result.items() if k!="frames"}, flush=True)
-                (out / "report.json").write_text(json.dumps(report, ensure_ascii=False)+"\n")
+                print("Pending visual review", mode, case, {k:v for k,v in result.items() if k!="frames"}, flush=True)
+                (out / "timings.pending.json").write_text(json.dumps(report, ensure_ascii=False)+"\n")
                 if case != "selection" and result["grid_calls"] != int(mode == "shared"):
                     raise ValueError("missing or repeated grid instrumentation")
                 if case == "selection":
@@ -153,3 +165,4 @@ if __name__ == "__main__":
                         raise ValueError("placement and eligible cache misses disagree")
                     if any(frame[2] for frame in active[1:]):
                         raise ValueError("warm workload repeated placement")
+        visual.validate(out, modes, False)

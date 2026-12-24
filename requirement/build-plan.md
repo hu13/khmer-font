@@ -187,6 +187,8 @@ Measure three layers on the same hardware and pinned release builds. Benchmark p
 | Integration | Require I1–I7 for each supported combination. Record any extra consumer steps, runtime objections or source-build restrictions even when timings pass. |
 | Distribution | Aim for less than 2 MiB added to the stripped host binary. Record startup time, resident memory, supported targets and maintainer constraints. Treat size as a review trigger. |
 
+Require [visual acceptance](../integrations/ghostty/poc.md#visual-acceptance-of-performance-runs) before using live Ghostty timings. Routine runs compare labeled stock and shared windows. Inspect the 18 pt selection and each 8 pt workload at native size. Require a separate reviewed reference per mode and workload. Unapproved or changed captures block acceptance. The initial 8 pt captures showed shorter workloads inheriting trailing text. Clear each workload before measuring and verify the right margin. Recheck the disabled control with `KHMER_FULL_MATRIX=1` for the release decision under [#12](https://github.com/hu13/khmer-font/issues/12).
+
 Record the host and engine commits, OS, CPU, compiler flags, font, fixtures, raw samples, median, p95 and allocation counts in `benchmarks/results/`. For each host record **keep Go**, **optimize and retest**, **compare Rust**, or **insufficient evidence**, with the reason.
 
 - If a consumer needs manual linking, build-time downloads or custom FFI, fix the package and repeat the isolated builds before reconsidering the implementation language.

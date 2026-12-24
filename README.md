@@ -159,7 +159,7 @@ Run `make help` for the full list. The root [Makefile](Makefile) includes [build
 | `make artifacts` | Build the PDF and package the existing offline HTML demos and slide sources in `bin/khmer-rendering.zip`. |
 | `make clean` | Remove compiled binaries, headers, PDF and ZIP. Keep captures and experiment evidence. |
 
-For the [macOS Ghostty experiment](integrations/ghostty/poc.md#reproduce), set `HOST` to a disposable worktree and `GHOSTTY_ZIG` to the absolute Zig 0.17.1 executable path. Run `make ghostty-prepare` only on the clean candidate. Run `make ghostty-build` separately in each configuration. Pass the full executable paths as `BASE_APP` and `PATCHED_APP` for `make ghostty-smoke` and `make ghostty-capture`.
+For the [macOS Ghostty experiment](integrations/ghostty/poc.md#reproduce), set `HOST` to a disposable worktree and `GHOSTTY_ZIG` to the absolute Zig 0.17.1 executable path. Run `make ghostty-prepare` only on the clean candidate. Run `make ghostty-build` separately in each configuration. Pass the full executable paths as `BASE_APP` and `PATCHED_APP` for `make ghostty-smoke` and `make ghostty-capture`. Live comparisons and benchmarks default to stock Ghostty and the shared engine. Set `KHMER_FULL_MATRIX=1` for the additional diagnostic controls.
 
 The capture target requires `KTE_CORPUS` and a new `CAPTURES` directory. Run the [width probe](integrations/ghostty/poc.md#shaping-and-width-controls) into `REFERENCE` before `make compare`. Override `STYLES`, `CAPTURES` and `REFERENCE` to reuse other result directories. The packaging target uses only `STYLES/styles.html` and `REFERENCE/four-way.html` from those directories.
 

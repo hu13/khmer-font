@@ -16,11 +16,11 @@ ghostty-build: require-host ## Build HOST with GHOSTTY_ZIG and Xcode on macOS
 require-apps:
 	@test -f "$(BASE_APP)" && test -x "$(BASE_APP)" && test -f "$(PATCHED_APP)" && test -x "$(PATCHED_APP)" || { echo 'Set BASE_APP and PATCHED_APP to Ghostty executables' >&2; exit 2; }
 
-ghostty-smoke: require-apps ## Run live cursor and fallback probes in temporary windows
+ghostty-smoke: require-apps ## Compare stock and shared cursor reports
 	@mkdir -p bin
 	@out=$$(mktemp -d bin/smoke.XXXXXX) && echo "Results in $$out/run" && $(GHOSTTY)/smoke.sh "$(BASE_APP)" "$(PATCHED_APP)" "$$out/run"
 
-ghostty-capture: require-apps require-corpus ## Capture test windows into a new CAPTURES directory
+ghostty-capture: require-apps require-corpus ## Capture stock and shared windows into a new CAPTURES directory
 	@mkdir -p "$$(dirname "$(CAPTURES)")"
 	$(PYTHON) -B $(GHOSTTY)/corpus.py "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"
 
