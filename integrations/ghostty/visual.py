@@ -1,4 +1,5 @@
 """Window-only benchmark captures and fail-closed rendering checks."""
+from contextlib import nullcontext
 import hashlib
 import html
 import json
@@ -56,11 +57,12 @@ def check_grid(path, case):
             raise ValueError(f"Empty workload row {row + 1}")
 
 
-def capture(helper, pid, path):
+def capture(helper, pid, path, background=False):
     previous = None
     for _ in range(12):
         time.sleep(.2)
-        wid = subprocess.check_output([helper, str(pid)], text=True).strip()
+        cmd = [helper, str(pid)] + (["--background"] if background else [])
+        wid = subprocess.check_output(cmd, text=True).strip()
         if not wid.isdigit() or int(wid) == 0:
             continue
         shot = subprocess.run(["screencapture", "-x", "-o", "-l", wid, path])
@@ -82,25 +84,27 @@ def capture(helper, pid, path):
     raise RuntimeError(f"Unstable frame: {path}")
 
 
-def run_window(args, env, log, helper, title, dimensions, case, mode):
+def run_window(args, env, log, helper, title, dimensions, case, mode, *, background=False):
     cases = WORKLOADS if case == "redraw" else (case,)
     with subprocess.Popen(args, env=env, stdout=log, stderr=log) as app:
         try:
-            with subprocess.Popen([helper, str(app.pid), title], stdout=subprocess.DEVNULL) as badge:
+            label = nullcontext() if background else subprocess.Popen(
+                [helper, str(app.pid), title], stdout=subprocess.DEVNULL)
+            with label as badge:
                 try:
                     for name in cases:
                         ready = dimensions.with_suffix("." + name + ".ready")
                         deadline = time.monotonic() + 25
                         while not ready.exists():
-                            if app.poll() is not None or badge.poll() is not None or time.monotonic() > deadline:
+                            if app.poll() is not None or (badge and badge.poll() is not None) or time.monotonic() > deadline:
                                 raise RuntimeError(f"Window closed or timed out before {name}, see {log.name}")
                             time.sleep(.05)
-                        capture(helper, app.pid, dimensions.parent / f"{mode}-{name}.png")
+                        capture(helper, app.pid, dimensions.parent / f"{mode}-{name}.png", background)
                         ready.unlink()
                     if app.wait(timeout=10):
                         raise RuntimeError(log.name)
                 finally:
-                    if badge.poll() is None:
+                    if badge and badge.poll() is None:
                         badge.terminate()
         finally:
             if app.poll() is None:

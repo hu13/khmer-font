@@ -151,6 +151,8 @@ Run `make help` for the full list. The root [Makefile](Makefile) includes [build
 | Target | Result |
 | --- | --- |
 | `make all` | CLI, native archive and headers under `bin/`. The archive requires cgo and a C compiler. |
+| `make test-headless` | Run verify and Python harness tests with Pillow without opening windows. |
+| `make ghostty-background` | Check 12 redraw captures behind the macOS desktop using [dedicated test apps](integrations/ghostty/poc.md#testing-without-taking-focus). |
 | `make verify` | Go checks, cgo-free engine tests, race detection and C and Zig smoke tests. Use Zig 0.16 for the standalone binding. |
 | `make bench` and `make fuzz FUZZTIME=30s` | Engine timings, allocation counts and a bounded layout fuzz run. |
 | `make corpus KTE_CORPUS=/path/to/khmer_corpus.json` | Compare the engine with the [pinned reference](benchmarks/results/phase-0.md). |

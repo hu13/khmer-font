@@ -2,6 +2,7 @@
 import base64
 import json
 import math
+import mmap
 import os
 from pathlib import Path
 import re
@@ -51,7 +52,13 @@ def fixture(case, dimensions):
     time.sleep(0.25)
 
 
-def launch(app, mode, case, out, *, phase=False):
+def check_presentation(app, background):
+    with open(app, "rb") as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as binary:
+        if (binary.find(b"M2E_BACKGROUND_V1") >= 0) != background:
+            raise ValueError("Ghostty build does not match requested presentation mode")
+
+
+def launch(app, mode, case, out, *, phase=False, background=False):
     selection = case == "selection"
     env = dict(os.environ, GHOSTTY_LOG="stderr")
     for key in list(env):
@@ -75,7 +82,8 @@ def launch(app, mode, case, out, *, phase=False):
             "-e", "/usr/bin/python3", str(Path(__file__).resolve()), "fixture", case, str(dimensions)]
     with prefix.with_suffix(".log").open("wb") as log:
         helper = (out.parent if case == "redraw" else out) / "window"
-        visual.run_window(args, env, log, helper, title, dimensions, case, mode)
+        check_presentation(app, background)
+        visual.run_window(args, env, log, helper, title, dimensions, case, mode, background=background)
     logs = prefix.with_suffix(".log").read_text(errors="replace")
     size = json.loads(dimensions.read_text())
     return logs, size

@@ -396,3 +396,46 @@ a release decision.
 
 Recompute the diagnostic table from a complete raw file with
 `python3 -B integrations/ghostty/ascii_probe.py --summary "$root/ascii-split/phases.pending.json"`.
+
+### Testing without taking focus
+
+Run `make test-headless` for routine work. It runs `make verify` and the
+Python harness tests with Pillow. Neither it nor `make bench-native` launches
+Ghostty. For actual Metal rendering, run `make ghostty-background` with
+dedicated apps in `bin/live/background`. It requires a logged-in macOS
+desktop and window capture permission. It never falls back to a regular app.
+
+To prepare both disposable apps from the pinned Ghostty tree, set
+`GHOSTTY_REPO` and `GHOSTTY_ZIG` as above and run once from the project root.
+
+```sh
+(
+    set -e
+    root="$PWD/bin/live/background"
+    mkdir -p "$root"
+    for mode in stock full; do
+        tree="$root/$mode"
+        git -C "$GHOSTTY_REPO" worktree add --detach "$tree" 3b9972e41e7644502d808d324c3ba61697d490cd
+        python3 -B integrations/ghostty/isolate.py "$tree" "$mode"
+        python3 -B integrations/ghostty/background.py "$tree"
+        DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+        ditto "$tree/macos/build/ReleaseLocal/Ghostty.app" "$tree/Ghostty.app"
+    done
+)
+make ghostty-background
+```
+
+The fixture app disables activation, ignores mouse events and draws below
+the desktop while covered. The helper skips activation and the floating
+badge, checks the foreground PID and captures only the test process at the
+expected window level. It checks all 12 grids against the previous 2× Mac
+[foreground digests](../../benchmarks/results/mapping-checks.json). Different
+fonts or display scales can change the pixels. Investigate differences before
+changing references. The printed output directory contains the individual PNGs.
+
+On 2026-12-23 the pinned host with the ab6c05b renderer and ASCII probes
+on macOS 27.2.1, M4 Pro, 2×, CoreText and Metal reproduced all 12 digests.
+This revises the assumption that these redraw checks need foreground focus.
+The occlusion override changes scheduling. Background runs produce no release
+timing report and confer no visual approval. Keep focus-sensitive interactions
+and the M6 comparison in a dedicated foreground session.

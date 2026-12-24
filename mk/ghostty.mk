@@ -52,3 +52,12 @@ ghostty-ink: require-apps require-corpus ## Measure sample 6 and its painted nei
 ghostty-neighbours: require-apps require-corpus ## Compare both occupied neighbours for every corpus entry
 	@mkdir -p "$$(dirname "$(CAPTURES)")"
 	$(PYTHON) -B $(GHOSTTY)/corpus.py --auto --neighbours --repeats "$(REPEATS)" --points "$(POINTS)" "$(BASE_APP)" "$(PATCHED_APP)" "$(KTE_CORPUS)" "$(CAPTURES)"
+
+.PHONY: ghostty-background
+BACKGROUND_ROOT ?= bin/live/background
+ghostty-background: ## Check 12 macOS redraw captures behind the desktop with dedicated test apps
+	@mkdir -p bin/live
+	@out=$$(mktemp -d bin/live/background.XXXXXX) && echo "Results in $$out/run" && \
+	$(PYTHON) -B $(GHOSTTY)/background_check.py \
+	  "$(abspath $(BACKGROUND_ROOT))/stock/Ghostty.app/Contents/MacOS/ghostty" \
+	  "$(abspath $(BACKGROUND_ROOT))/full/Ghostty.app/Contents/MacOS/ghostty" "$$out/run"
