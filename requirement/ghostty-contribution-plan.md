@@ -4,7 +4,7 @@
 
 **First deliverable** — A regression test that fails in unmodified Ghostty, plus the smallest native Zig change that makes it pass. A Ghostty reviewer should be able to reproduce the bug without installing Go, our CLI or a patched font.
 
-**Status on 2026-12-24** — Evidence gathering. No upstream design agreement, vouch or PR is assumed. The first decision is whether an existing Ghostty shaping path can fix one visible defect while retaining the terminal grid.
+**Status on 2026-12-24** — [@jcollie vouched for @hu13](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20704155). This resolves contributor eligibility. Upstream design and PR scope remain open. The first decision is whether an existing Ghostty shaping path can fix one visible defect while retaining the terminal grid.
 
 ## Native Khmer review
 
@@ -45,7 +45,8 @@ printf '%s\n' 'សក្តានុពល|' 'សក្តានុពល ' '   
 
 ## 2. Agree on scope with maintainers
 
-- [ ] Recheck [CONTRIBUTING.md](https://github.com/ghostty-org/ghostty/blob/main/CONTRIBUTING.md), [AI_POLICY.md](https://github.com/ghostty-org/ghostty/blob/main/AI_POLICY.md), current work on #5637 and existing PRs. Check whether the contributor is [vouched](https://github.com/ghostty-org/ghostty/blob/main/.github/VOUCHED.td). If needed, the contributor writes their own [vouch request](https://github.com/ghostty-org/ghostty/discussions/new?category=vouch-request) and waits for approval before opening a PR.
+- [ ] Recheck [CONTRIBUTING.md](https://github.com/ghostty-org/ghostty/blob/main/CONTRIBUTING.md), [AI_POLICY.md](https://github.com/ghostty-org/ghostty/blob/main/AI_POLICY.md), current work on #5637 and existing PRs.
+- [x] Verify [@hu13 in the vouch registry](https://github.com/ghostty-org/ghostty/blob/main/.github/VOUCHED.td). In [#15705](https://github.com/ghostty-org/ghostty/discussions/15705), @vancluever asked about monospace constraints and font installation. [The reply and matched-font deck](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20705024) explain the Zig positioning prototype. Follow up with new evidence under [#28](https://github.com/hu13/khmer-font/issues/28).
 - [ ] Bring one new finding to the existing issue or discussion. Show the minimal input, actual and expected output, the first divergence and the unchanged grid. Ask whether a narrow backend fix is welcome and which other scripts should be controls. Use a discussion for new design questions. Avoid duplicate reports and design-only PRs.
 - [ ] Review the [maintainer’s grid constraint](https://github.com/ghostty-org/ghostty/issues/5637#issuecomment-3098294181) and [merged shaping examples](https://github.com/ghostty-org/ghostty/pull/10332). Record the agreed scope, backend and test expectations in [#28](https://github.com/hu13/khmer-font/issues/28). These precedents do not imply approval of our design.
 

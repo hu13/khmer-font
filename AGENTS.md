@@ -7,6 +7,12 @@ Use the `fork` remote (`hu13/khmer-font`) for development.
 - Use `origin` (`MuyleangIng/khmer-font`) for upstream reference. Only push or open a pull request against upstream when explicitly requested.
 - If `fork` is missing or points elsewhere, verify the remote with the user before publishing.
 
+## Ghostty upstream discussion
+
+- Before preparing a Ghostty contribution or follow-up, read [discussion #15705](https://github.com/ghostty-org/ghostty/discussions/15705) and the [contribution plan](requirement/ghostty-contribution-plan.md). The request is closed. [@jcollie vouched for @hu13](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20704155), verified in [VOUCHED.td](https://github.com/ghostty-org/ghostty/blob/main/.github/VOUCHED.td) on 2026-12-24. Do not start another vouch request. Design and PR scope still need separate confirmation.
+- [@vancluever asked](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20704824) why Khmer is difficult on a fixed grid and where positioning happens. [@hu13 already answered](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20705024), shared the [six-slide comparison](https://github.com/user-attachments/files/36818221/ghostty-maintainer.pdf) and [invited feedback](https://github.com/ghostty-org/ghostty/discussions/15705#discussioncomment-20705069). Check for new replies before proposing further communication.
+- Keep the generated-font CLI distinct from the native Zig prototype. Explain how stacked marks and natural advances can exceed cell bounds. Use same-font comparisons to show cluster mapping, glyph placement and fitting while preserving Unicode and grid columns. Report unverified behavior explicitly. Link [Khmer report #14696](https://github.com/ghostty-org/ghostty/discussions/14696) and [broader issue #5637](https://github.com/ghostty-org/ghostty/issues/5637) when relevant.
+
 ## Rendering performance
 
 Every rendering change must meet Ghostty’s performance standard. Compare against stock Ghostty at the pinned revision and the same patched build with the feature disabled. Apply this rule to the shared engine, native bindings, shaping, caches and GPU drawing.
