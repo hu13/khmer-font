@@ -16,13 +16,35 @@ import visual
 FRAME = re.compile(r"M6_DYNAMIC (\d+) (\d+) 40 (65|66) ([0-9 ]+)\nM2E_PHASE (\d+) (\d+) (\d+)")
 
 
-def extract(log, spans):
+PHASES = ("setup", "lock", "terminal", "pre_rows", "rows", "post_rows")
+
+
+def extract(log, spans, *, split=False):
+    if split != ("M6_SPLIT" in log):
+        raise ValueError("inconsistent split probes")
+    checkpoints = {}
+    if split:
+        for line in re.findall(r"M6_SPLIT ([0-9 ]+)", log):
+            start, *times = map(int, line.split())
+            if start in checkpoints or len(times) != len(PHASES) - 1:
+                raise ValueError("invalid checkpoint record")
+            checkpoints[start] = times
     frames = []
     for match in FRAME.finditer(log):
         start, elapsed, marker, counters, label, update, draw = match.groups()
         if marker != label or int(update) + int(draw) != int(elapsed):
             raise ValueError("phase mismatch")
-        frames.append([int(start), int(marker), int(update), int(draw), *map(int, counters.split())])
+        values = [int(start), int(marker), int(update), int(draw), *map(int, counters.split())]
+        if split:
+            if int(start) not in checkpoints:
+                raise ValueError("missing checkpoint record")
+            times = [int(start), *checkpoints.pop(int(start)), int(start) + int(update)]
+            if times != sorted(times):
+                raise ValueError("checkpoint outside update")
+            values.extend(b - a for a, b in zip(times, times[1:]))
+        frames.append(values)
+    if checkpoints:
+        raise ValueError("checkpoint without a matching frame")
     starts = [f[0] for f in frames]
     if not frames or starts != sorted(starts) or len(spans) != len(ORDER):
         raise ValueError("bad time sequence")
@@ -63,7 +85,7 @@ def check_pixels(path, reference, taller):
         raise ValueError(f"changed reference pixels in {path}")
 
 
-def collect(folder, width, previous, raised, text="ascii"):
+def collect(folder, width, previous, raised, text="ascii", split=False):
     result = {}
     spans = {}
     for mode in MODES:
@@ -76,7 +98,7 @@ def collect(folder, width, previous, raised, text="ascii"):
             check_pixels(folder / f"{mode}-{stage}.png", previous[mode][text]["pixels"],
                          raised and mode != "shared")
         spans[mode] = json.loads(path.with_suffix(".spans").read_text())
-        result[mode] = extract(log, spans[mode])
+        result[mode] = extract(log, spans[mode], split=split)
     check_order(spans)
     return result
 
@@ -91,7 +113,7 @@ def check_order(spans):
             end = times[-1]
 
 
-def stats(burst, *, mixed_width=None, first=False):
+def stats(burst, *, mixed_width=None, first=False, split=False):
     if len(burst) != COUNT:
         raise ValueError("incomplete burst")
     hits = {None: 40, "80": 640, "160": 1360}[mixed_width]
@@ -101,20 +123,34 @@ def stats(burst, *, mixed_width=None, first=False):
         # The first mixed scroll may grow non-row renderer buffers. Keep
         # the sample and report it separately from steady-state updates.
         allowed = (0, 40) if mixed_width and first and i == 0 else (0,)
-        if min(frame[:2]) <= 0 or frame[2] not in allowed or frame[3:] != [0, hits, 0, 0, 0, 0]:
+        if min(frame[:2]) <= 0 or frame[2] not in allowed or frame[3:9] != [0, hits, 0, 0, 0, 0]:
             raise ValueError(f"unexpected scroll counters {frame}")
-    rows = [(r[0], r[1], r[0] + r[1]) for r in burst[4:] if r is not None]
+        phases = frame[9:]
+        if split:
+            if len(phases) != len(PHASES) or min(phases) < 0 or sum(phases) != frame[0]:
+                raise ValueError("invalid update breakdown")
+        elif phases:
+            raise ValueError("unexpected update breakdown")
+    rows = [(r[0], r[1], r[0] + r[1], *r[9:]) for r in burst[4:] if r is not None]
     if len(rows) < COUNT - 6:
         raise ValueError("too few matched updates")
     return [(median(col), sorted(col)[math.ceil(.95 * len(col)) - 1]) for col in zip(*rows)]
 
 
+def tail_components(burst):
+    """Components of the same nearest-rank total p95 frame as stats()."""
+    warm = sorted((r for r in burst[4:] if r is not None), key=lambda r: r[0] + r[1])
+    sample = warm[math.ceil(.95 * len(warm)) - 1]
+    return [*sample[9:], sample[1]]
+
+
 def report(data):
+    split = data.get("split", False)
     mixed = data.get("balanced_mixed", False)
     if mixed and data.get("match_height"):
         raise ValueError("conflicting grid profiles")
     for width in ("80", "160"):
-        trials = {m: [stats(b, mixed_width=width if mixed else None, first=i == 0)
+        trials = {m: [stats(b, mixed_width=width if mixed else None, first=i == 0, split=split)
                       for i, b in enumerate(data[width][m])] for m in MODES}
         if any(len(t) != len(ORDER) for t in trials.values()):
             raise ValueError("expected all paired bursts")
@@ -123,10 +159,18 @@ def report(data):
                 first = data[width][mode][0][0]
                 print(width, mode, "first scroll allocations", first[2] if first else "unmatched")
             print(width, mode, "unmatched", sum(b.count(None) for b in data[width][mode]))
+            if split:
+                parts = [tail_components(b) for b in data[width][mode]]
+                means = [sum(col) / len(parts) / 1e6 for col in zip(*parts)]
+                print(width, mode, "mean components at total p95 (ms)",
+                      *(f"{key}={v:.4f}" for key, v in zip((*PHASES, "draw"), means)))
         for mode, base in [("stock", "stock"), ("disabled", "stock"), ("shared", "stock"), ("shared", "disabled")]:
-            for phase, name in enumerate(("update", "draw", "total")):
+            for phase, name in enumerate(("update", "draw", "total") + (PHASES if split else ())):
                 values = [t[phase] for t in trials[mode]]
                 med, tail = (median(col) / 1e6 for col in zip(*values))
+                if any(t[phase][1] == 0 for t in trials[base]):
+                    print(width, mode, base, name, f"{med:.3f} / {tail:.3f} unresolved baseline")
+                    continue
                 changes = [100 * v[1] / t[phase][1] - 100 for v, t in zip(values, trials[base])]
                 print(width, mode, base, name, f"{med:.3f} / {tail:.3f} {median(changes):+.1f}%",
                       sum(c > 5 for c in changes), "above 5%")
@@ -135,12 +179,15 @@ def report(data):
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     if root.is_dir():
+        split = b"M6_SPLIT" in (root / "80/stock-scroll.log").read_bytes()
         mixed = (root / "balanced-mixed").exists()
         results = Path(__file__).resolve().parents[2] / "benchmarks/results"
         reference = results / "zig-native/balanced" if mixed else results
         previous = json.loads((reference / "dynamic.pending.json").read_text())
         raised = json.loads((root / "height.json").read_text())
-        data = {w: collect(root / w, w, previous[w], raised, "mixed" if mixed else "ascii") for w in ("80", "160")}
+        data = {w: collect(root / w, w, previous[w], raised, "mixed" if mixed else "ascii", split)
+                for w in ("80", "160")}
+        data["split"] = split
         data["match_height"] = raised
         data["balanced_mixed"] = mixed
         (root / "scroll.pending.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")

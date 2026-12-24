@@ -516,6 +516,37 @@ python3 -B integrations/ghostty/scroll_report.py "$OUT"
 Pass a saved `scroll.pending.json` file directly to the reducer to recompute
 timing statistics offline. See [results and limitations](../../benchmarks/results/scroll.md).
 
+### Profiling scroll updates
+
+For a separate diagnostic session, apply the optional probe to **both**
+disposable hosts after `dynamic_probe.py` and before `make ghostty-build`.
+
+```sh
+python3 -B integrations/ghostty/update_probe.py "$ROOT/dyn-stock"
+python3 -B integrations/ghostty/update_probe.py "$ROOT/dyn-full"
+```
+
+Rebuild both hosts and repeat the same scroll command in a new directory.
+The reducer recognizes `M6_SPLIT` and rejects mixed instrumentation.
+Each matched record starts with the original nanosecond update and draw
+durations and seven counters. Six more nanosecond durations follow.
+
+| Field | Interval |
+| --- | --- |
+| setup | Frame start to the terminal lock request |
+| lock | Time inside `state.lockDemand` |
+| terminal | Lock acquisition through `terminal_state.endUpdate` |
+| pre_rows | End of terminal update to start of the dirty row loop, including the draw mutex |
+| rows | Entire dirty row loop including shaping cache lookups and cell generation |
+| post_rows | End of the loop through return from `updateFrame` |
+
+The six durations must sum to the measured update. For attribution the
+reducer ranks warm frames by total time, selects the nearest-rank p95
+frame in each burst and averages its components across bursts. Independent
+phase percentiles can come from different frames. Keep these runs separate
+from the original timing comparison because probes can change code layout
+and scheduling. No per-cell timing or production hooks are added.
+
 ## Go-free Zig experiment
 
 Use a fresh disposable Ghostty checkout at `3b9972e41e7644502d808d324c3ba61697d490cd` for each build. Run from the khmer-font root on macOS arm64 with Xcode and Ghostty’s Zig 0.17.1. Set `HOST` to the checkout, `GHOSTTY_ZIG` to the compiler and `CORPUS` to an editable UTF-8 playground file. The example packages the supplied file both beside the app and inside it. Use only text intended for the package.

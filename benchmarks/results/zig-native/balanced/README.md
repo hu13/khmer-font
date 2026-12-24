@@ -67,3 +67,56 @@ Repeat independently and profile the disabled update path before attributing
 the difference to Khmer shaping. Background scheduling, one session and
 pending 8 pt visual review limit this evidence. Foreground runs and the
 remaining M6 workloads are still open in [#12](https://github.com/hu13/khmer-font/issues/12).
+
+## Repeated mixed scrolling and update profile
+
+On 2026-12-24 we repeated the experiment at `dfee9e7` with the same
+macOS host, release binaries, workload, controls and Balanced settings
+described above. We then rebuilt both diagnostic binaries with
+[five update checkpoints](../../../../integrations/ghostty/poc.md#profiling-scroll-updates).
+Treat the rebuilt pair as a separate experiment.
+
+[Repeat samples](repeat.pending.json) · [Repeat report](repeat.txt) ·
+[Profile samples](split.pending.json) · [Profile report](split.txt)
+
+| Session | Columns | Stock p95 ms | Disabled p95 ms | Enabled p95 ms | Disabled vs stock | Enabled vs stock | Enabled vs disabled |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 80 | 2.260 | 2.228 | 2.277 | −1.0% | +5.0% | +0.1% |
+| Repeat | 80 | 2.176 | 2.518 | 2.420 | +26.5% | +15.2% | −1.2% |
+| Original | 160 | 3.553 | 3.769 | 4.012 | +7.6% | +12.5% | +0.7% |
+| Repeat | 160 | 2.795 | 3.854 | 4.446 | +21.0% | +34.9% | +12.4% |
+| Profile | 80 | 2.567 | 2.427 | 2.884 | +5.3% | +11.7% | +22.8% |
+| Profile | 160 | 3.837 | 3.979 | 4.191 | −2.9% | +6.4% | +5.7% |
+
+As above, timings are medians of burst p95s. Percentage changes use
+paired bursts, so their sign can differ from the difference between
+the two medians. All 9,216 new writes matched. Both sessions matched
+the saved initial and final pixels, hit counts and allocation pattern.
+There were zero warm allocations, cache misses or Khmer calls.
+
+The repeat changes our interpretation of the first paired result.
+The enabled cost relative to disabled can exceed 5% at 160 columns.
+Disabled exceeded stock in both original binary sessions, but the
+instrumented rebuild reversed that paired result. Scheduling and code
+layout are possible sources of variation. Neither has been established.
+
+Mean elapsed ms on the twelve total p95 frames per mode at 160 columns
+follow. These are paired components of selected frames, so they describe
+where time went without isolating a causal slowdown.
+
+| Mode | Terminal lock | Terminal update | Row loop | Draw |
+| --- | ---: | ---: | ---: | ---: |
+| Stock | 0.034 | 0.583 | 3.018 | 0.238 |
+| Disabled | 0.021 | 0.321 | 3.263 | 0.223 |
+| Enabled | 0.029 | 0.240 | 3.563 | 0.251 |
+
+The three omitted setup and cleanup phases together averaged under
+0.010 ms per mode. At 80 columns the row loop averaged 1.943–1.978 ms,
+with more variation in terminal updates and draw. At 160 the row loop
+dominates. Its independent paired p95 was +9.9% enabled vs stock and
++2.0% enabled vs disabled. It includes both run iteration and glyph
+emission even on cache hits. Split those costs in a follow-up diagnostic
+and repeat without instrumentation before considering a renderer change.
+Keep [M6](https://github.com/hu13/khmer-font/issues/12) open. This background
+test does not cover foreground scheduling, GPU execution, edits, unchanged
+frames, dense Khmer or ASCII on the current profile.
