@@ -26,3 +26,4 @@ else
 fi
 zig test -lc "$out/libkhmer.a" --dep khmer-c -Mroot="$out/placement.zig" -Mkhmer-c="$out/khmer_c.zig"
 zig test bindings/zig/ink.zig
+zig test bindings/zig/overflow_test.zig

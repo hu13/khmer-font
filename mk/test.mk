@@ -43,6 +43,7 @@ bench-native: ## Compare complete Zig placement with batched C/Go placement
 	zig translate-c -lc include/khmer.h >bin/placement/khmer_c.zig
 	zig run -O ReleaseFast -lc bin/placement/libkhmer.a --dep khmer-c -Mroot=bindings/zig/native_bench.zig -Mkhmer-c=bin/placement/khmer_c.zig
 	zig run -O ReleaseFast -lc bindings/zig/ink_bench.zig
+	zig run -O ReleaseFast -lc bindings/zig/overflow_bench.zig
 
 .PHONY: test-headless
 test-headless: verify ## Run Go, native and Ghostty harness tests without opening any windows

@@ -4,7 +4,7 @@ set -eu
 host=$(cd "${1:?pass a clean Ghostty checkout}" && pwd)
 cd "$(dirname "$0")/../.."
 patch="$PWD/integrations/ghostty/renderer.patch"
-if [ "${KHMER_GRID:-}" = stock ] && [ "${KHMER_ENGINE:-go}" != zig ]; then
+if { [ "${KHMER_GRID:-}" = stock ] || [ "${KHMER_GRID:-}" = overflow ]; } && [ "${KHMER_ENGINE:-go}" != zig ]; then
     echo "stock grid requires KHMER_ENGINE=zig" >&2
     exit 2
 fi
@@ -39,6 +39,10 @@ git -C "$host" apply "$PWD/integrations/ghostty/ink.patch"
 if [ "${KHMER_SHARED:-1}" = 1 ]; then
     git -C "$host" apply "$PWD/integrations/ghostty/shared.patch"
 fi
-if [ "${KHMER_GRID:-}" = stock ]; then
+if { [ "${KHMER_GRID:-}" = stock ] || [ "${KHMER_GRID:-}" = overflow ]; }; then
     git -C "$host" apply "$PWD/integrations/ghostty/stock-grid.patch"
+fi
+if [ "${KHMER_GRID:-}" = overflow ]; then
+    cp bindings/zig/overflow.zig "$shaper/khmer_overflow.zig"
+    git -C "$host" apply "$PWD/integrations/ghostty/overflow.patch"
 fi

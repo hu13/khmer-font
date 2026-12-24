@@ -1,0 +1,89 @@
+--- a/src/font/SharedGrid.zig
++++ b/src/font/SharedGrid.zig
+@@ -818,7 +818,9 @@
+         }
+     }
+     const m = &self.metrics;
+-    const fit = @import("shaper/khmer_ink.zig").GridFit.init(m.cell_height, m.cell_baseline, above, below) orelse return;
++    // Shape as for a 20% taller grid, then center that baseline in the real cell.
++    const extra = m.cell_height / 10;
++    const fit = @import("shaper/khmer_ink.zig").GridFit.init(m.cell_height + 2 * extra, m.cell_baseline + extra, above, below) orelse return;
+     var copies: @import("shaper/khmer_ink.zig").Faces = .{};
+     for (sources[0..count], 0..) |source, i| {
+         const fitted = if (fit.scale == 1) source else try self.resolver.collection.addKhmerCopy(alloc, source, fit.scale);
+--- a/src/renderer/metal/shaders.zig
++++ b/src/renderer/metal/shaders.zig
+@@ -275,7 +275,10 @@
+         no_min_contrast: bool = false,
+         is_cursor_glyph: bool = false,
+         khmer_scaled: bool = false,
+-        _padding: u5 = 0,
++        khmer_overflow: bool = false,
++        khmer_row: bool = false,
++        khmer_bound: bool = false,
++        _padding: u2 = 0,
+     } align(1) = .{},
+
+     // Use the two existing padding bytes for per-axis draw scale.
+--- a/src/renderer/shaders/shaders.metal
++++ b/src/renderer/shaders/shaders.metal
+@@ -521,6 +521,7 @@
+   // This is the cursor glyph.
+   IS_CURSOR_GLYPH = 2u,
+   KHMER_SCALED = 4u,
++  KHMER_BOUND = 32u,
+ };
+
+ struct CellTextVertexIn {
+@@ -624,6 +625,16 @@
+   float2 offset = float2(in.bearings);
+
+   offset.y = uniforms.cell_size.y - offset.y;
++  if (in.bools & KHMER_BOUND) {
++    // Map the complete bitmap into the remaining vertical space. Never
++    // crop a mark, rescale its neighbors or mutate the shared glyph atlas.
++    float limit = max(2.0f, float(uniforms.cell_size.y) - 1.0f);
++    float bottom = min(limit, offset.y + size.y);
++    offset.y = clamp(offset.y, 1.0f, limit - 1.0f);
++    size.y = max(1.0f, bottom - offset.y);
++    out.khmer_scaled = 1;
++    out.fitted = 1;
++  }
+
+   // Calculate the final position of the cell which uses our glyph size
+   // and glyph offset to create the correct bounding box for the glyph.
+--- a/src/renderer/generic.zig
++++ b/src/renderer/generic.zig
+@@ -2913,6 +2913,22 @@
+                 }
+             }
+
++            // All rows now have final horizontal bounds, including decorations.
++            // Recheck retained rows when their neighbors change.
++            if (@hasField(shaderpkg.CellText, "fit_x") and global.khmer.enabled and global.khmer.auto_rows) {
++                const rows = self.cells.fg_rows[1..][0..row_len];
++                for (rows, 0..) |r, i| {
++                    if (r.items.len == 0 or !r.items[0].bools.khmer_row) continue;
++                    @import("../font/shaper/khmer_overflow.zig").resolve(
++                        rows, self.cells.bg_cells, i, self.cells.size.columns,
++                        self.grid_metrics.cell_width, self.grid_metrics.cell_height,
++                        if (state.cursor.viewport) |vp|
++                            if (state.cursor.visible or preedit != null) .{ .x = vp.x, .y = vp.y } else null
++                        else null,
++                    );
++                }
++            }
++
+             // Update that our cells rebuilt
+             self.cells_rebuilt = true;
+
+@@ -3388,6 +3404,9 @@
+                         };
+                     }
+                     if (khmer and @hasField(shaderpkg.CellText, "fit_x") and run.khmer_natural and global.khmer.auto_rows) {
++                        @import("../font/shaper/khmer_overflow.zig").mark(
++                            self.cells.fg_rows[y + 1].items, first_quad, self.grid_metrics.cell_height,
++                        );
+                         const ink = @import("../font/shaper/khmer_ink.zig");
+                         if (x == run.offset and ink.digitsOnly(cells_raw[run.offset..][0..run.cells])) digit_end = x + run.cells;
+                         if (x < digit_end and complete) {

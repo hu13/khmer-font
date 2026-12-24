@@ -551,6 +551,14 @@ python3 -B integrations/ghostty/playground.py package "$HOST" integrations/ghost
 
 Use separate background hosts as above. Pass `--balanced` last to stock_grid_check.py and dynamic.py. Both apply the same profile to stock, disabled and enabled hosts. The 15 pt grid check expects the tested 2× metrics.
 
+### Controlled overflow playground
+
+To use the [Balanced](#balanced-playground) size target with stock spacing, select `KHMER_ENGINE=zig KHMER_GRID=overflow` for preparation and use the ordinary playground commands without `--balanced`. Package to `bin/Ghostty-Khmer-Zig-Overflow`. For background hosts prepare the full dynamic probe with the same variables. Run stock_grid_check.py with `--overflow` and run dynamic.py without height overrides.
+
+The [patch](overflow.patch) measures against a virtual grid extended by one tenth of the original height on each side, rounded down. The host grid never changes. [Bounds checks](../../bindings/zig/overflow.zig) use each scaled quad’s horizontal extent and the neighboring rows’ original vertical bounds. They compare whole columns, with a one-pixel guard. A visible cursor, painted background, viewport edge, overlap, extension over 10% or grid wider than 1,024 columns prevents borrowing. The Metal vertex shader fits only the affected bitmap vertically. It preserves the source texture and grid coordinates. Flags are reconsidered when retained rows are submitted after a neighboring edit.
+
+Review detached marks, collision handling, colors and readability before adopting. This prototype covers grayscale Khmer text, with no guarantee for image overlays or unmeasured fonts. See [capture evidence](../../benchmarks/results/zig-native/overflow/README.md). Run `python3 -B integrations/ghostty/compare_modes.py bin/Ghostty-Khmer-Comparison.html` to embed all six captures and the neighboring-row test into a single local HTML page.
+
 ### macOS archive verification
 
 On macOS 27.2.1 arm64, the original local Ghostty 3b9972e playground at 0cee0db passed ditto extraction but the user’s extracted app reported damage. Strict verification showed 13 added and missing theme paths. After Unicode NFD normalization every path and file hash matched the signed input. Packaging now normalizes theme filenames before signing and verifies a ditto round trip. For local releases also open a fresh copy of each ZIP with Archive Utility and run `codesign --verify --deep --strict` on the extracted app. Both repaired archives passed on 2026-12-24. The b949e44 Compact app also launched in the background. These local builds are ad-hoc signed and have no notarization.

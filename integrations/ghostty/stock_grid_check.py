@@ -24,7 +24,10 @@ def review_rows():
     return lines + [""] + ["  ក " + word for word in STACKS]
 
 
-def fixture(path):
+EDITS = ("clear", "blocked", "released")
+
+
+def fixture(path, overflow=False):
     time.sleep(.65)
     if tuple(os.get_terminal_size()) != (WIDTH, 40):
         raise ValueError(os.get_terminal_size())
@@ -38,8 +41,19 @@ def fixture(path):
         time.sleep(.25)
         visual.checkpoint(path, case)
 
+    if overflow:
+        # Only edit the adjacent rows. The retained Khmer glyphs should
+        # reclaim space immediately once the backgrounds are removed.
+        os.write(1, ("\033[2J\033[5;1H  ខ្ញុំ ស្ត្រី ក្នុង ប្អូន ខ្ញុំ").encode())
+        for name in EDITS:
+            if name != "clear":
+                paint = "\033[44m" if name == "blocked" else "\033[0m"
+                os.write(1, (paint + "\033[4;1H\033[2K\033[6;1H\033[2K\033[0m\033[10;1H").encode())
+            time.sleep(.25)
+            visual.checkpoint(path, name)
 
-def check(out, *, balanced=False):
+
+def check(out, *, balanced=False, overflow=False):
     control = visual.pixels(out / "stock-ascii.png")
     results = {}
     for mode in ("stock", "disabled", "shared"):
@@ -59,7 +73,7 @@ def check(out, *, balanced=False):
     for row in range(40):
         band = gray.crop((0, row*h, gray.width, (row+1)*h))
         scan = band.point(lambda x: 255 if x > 100 else 0).getprojection()[1]
-        if not any(scan) or scan[0] or scan[-1]:
+        if not any(scan) or (not overflow and (scan[0] or scan[-1])):
             raise ValueError(f"bad row clearance at {row}")
     for col in range(2, 23, 2):
         def tile(row):
@@ -80,7 +94,7 @@ def check(out, *, balanced=False):
             continue
         band = review.crop((0, row*h, review.width, (row+1)*h))
         scan = band.point(lambda x: 255 if x > 100 else 0).getprojection()[1]
-        if not any(scan) or scan[0] or scan[-1]:
+        if not any(scan) or (not overflow and (scan[0] or scan[-1])):
             raise ValueError(f"review row clearance at {row}")
         if row >= 8:
             # Compare the first glyph across different stacks on its right.
@@ -96,12 +110,26 @@ def check(out, *, balanced=False):
         raise ValueError("base pixels changed with adjacent Khmer stack")
     if balanced and not 15 <= bases[0][1] - bases[0][0] <= 16:
         raise ValueError(f"unexpected Balanced glyph height: {bases[0]}")
+    if overflow:
+        if (w, h) != (18, 40) or bases[0][1] - bases[0][0] != 15:
+            raise ValueError("expected Balanced base height at stock spacing")
+        if visual.pixels(out / "shared-clear.png") != visual.pixels(out / "shared-released.png"):
+            raise ValueError("retained glyphs failed to recover")
+        for name in ("clear", "blocked"):
+            with Image.open(out / f"shared-{name}.png") as image:
+                mask = image.convert("RGB").getchannel("R").point(lambda x: 255 if x > 160 else 0)
+            box = mask.getbbox()
+            if not box or not 4*h-4 <= box[1] < box[3] <= 5*h+4:
+                raise ValueError((name, box))
+            if (box[1] < 4*h or box[3] > 5*h) != (name == "clear"):
+                raise ValueError(f"wrong overflow decision for {name}: {box}")
+            results[name] = box
     results["base_vertical_bounds"] = bases
     (out / "grid.json").write_text(json.dumps(results, indent=2) + "\n")
     print("15 pt cell pixels", w, h)
 
 
-def run(root, out, *, balanced=False):
+def run(root, out, *, balanced=False, overflow=False):
     out.mkdir()
     helper = out / "window"
     subprocess.run(["swiftc", Path(__file__).with_name("window.swift"), "-o", helper], check=True)
@@ -114,6 +142,9 @@ def run(root, out, *, balanced=False):
                 "--window-decoration=none", "--resize-overlay=never", "--window-padding-x=0",
                 "--window-padding-y=0", "--font-size=15", f"--window-width={WIDTH}", "--window-height=40",
                 "-e", "/usr/bin/python3", str(Path(__file__).resolve()), "fixture", str(path)]
+        edits = overflow and mode == "shared"
+        if edits:
+            args.append("--overflow")
         if balanced:
             args.insert(2, "--config-file=" + str(Path(__file__).resolve().parent / "playground/balanced.conf"))
         env = {k: v for k, v in os.environ.items() if not k.startswith("KHMER_")}
@@ -121,12 +152,12 @@ def run(root, out, *, balanced=False):
             env.update(KHMER_POC="1", KHMER_AUTO_ROWS="1", KHMER_NATURAL="1")
         with path.with_suffix(".log").open("wb") as log:
             visual.run_window(args, env, log, helper, mode, path, "grid", mode,
-                              background=True, cases=CASES, width=WIDTH)
-    check(out, balanced=balanced)
+                              background=True, cases=CASES + EDITS if edits else CASES, width=WIDTH)
+    check(out, balanced=balanced, overflow=overflow)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "fixture":
-        fixture(Path(sys.argv[2]))
+        fixture(Path(sys.argv[2]), "--overflow" in sys.argv[3:])
     else:
-        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), balanced="--balanced" in sys.argv[3:])
+        run(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), balanced="--balanced" in sys.argv[3:], overflow="--overflow" in sys.argv[3:])

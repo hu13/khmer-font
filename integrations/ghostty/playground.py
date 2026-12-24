@@ -27,12 +27,24 @@ def compact(host):
     return "// Khmer stock grid." in (host / "src/font/SharedGrid.zig").read_text()
 
 
+def overflow(host):
+    return (host / "src/font/shaper/khmer_overflow.zig").exists()
+
+
+def variant(host, balanced):
+    if overflow(host):
+        if balanced:
+            raise ValueError("Overflow requires stock row spacing")
+        return "Overflow"
+    return "Balanced" if balanced else "Uniform"
+
+
 def bundle_id(host, balanced=False):
-    if balanced:
-        if not compact(host):
+    if not compact(host):
+        if balanced:
             raise ValueError("Balanced requires KHMER_GRID=stock")
-        return BUNDLE + ".balanced"
-    return BUNDLE + (".uniform" if compact(host) else "")
+        return BUNDLE
+    return BUNDLE + "." + variant(host, balanced).lower()
 
 
 def config_bytes(balanced=False):
@@ -56,7 +68,7 @@ def prepare(host, balanced=False):
             raise ValueError(old)
         text = text.replace(old, new)
     if compact(host):
-        label = "Balanced" if balanced else "Uniform"
+        label = variant(host, balanced)
         text = text.replace(BUNDLE, ident).replace('"Ghostty Khmer Zig"', f'"Ghostty Khmer Zig {label}"')
     project.write_text(text)
     replace(host / "macos/Sources/Ghostty/Ghostty.Config.swift",
@@ -123,7 +135,7 @@ def package(host, corpus, out, balanced=False):
     if out.with_suffix(".zip").exists() or out.suffix:
         raise ValueError("choose a fresh directory name without a suffix")
     out.mkdir()
-    label = "Balanced" if balanced else "Uniform"
+    label = variant(host, balanced)
     app = out / (f"Ghostty Khmer Zig {label}.app" if compact(host) else NAME)
     subprocess.run(["ditto", src, app], check=True)
     resources = app / "Contents/Resources"
@@ -135,6 +147,8 @@ def package(host, corpus, out, balanced=False):
     readme = (HERE / "playground/README.txt").read_text()
     if compact(host):
         height = "20% extra row height for all text" if balanced else "stock row height"
+        if overflow(host):
+            height = "stock row height with controlled overflow into clear neighboring space"
         readme = readme.replace(NAME, app.name).replace("automatic row height", height + " with one Khmer size and baseline per grid")
     (out / "Read me.txt").write_text(readme + f"khmer-font packaging checkout {rev}\nCorpus SHA-256 {digest}\n")
     shutil.copyfile(HERE / "LICENSE.ghostty", out / "LICENSE.ghostty")
