@@ -43,7 +43,14 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: go vet ./...
+      - name: Vet Go packages
+        run: |
+          # The Windows ARM runner provides an x86 assembler. Vet the
+          # release configuration there. Other runners also vet ffi/go.
+          if [[ "$RUNNER_OS" == Windows && "$RUNNER_ARCH" == ARM64 ]]; then
+            export CGO_ENABLED=0
+          fi
+          go vet ./...
       - run: go test ./internal/...
       - run: go test -v ./cmd/...
       - name: Build for this computer
