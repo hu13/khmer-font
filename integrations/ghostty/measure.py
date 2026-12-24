@@ -31,6 +31,7 @@ def fixture(case, dimensions):
         visual.checkpoint(dimensions, case)
         return
     cases = ("ascii", "mixed", "dense", "occupied") if case == "redraw" else (case,)
+    redraw = case == "redraw" or (case == "ascii" and os.environ.get("M2E_PHASE") == "1")
     for index, name in enumerate(cases):
         word, count = {
             "ascii": ("abcdef", 19),
@@ -38,24 +39,25 @@ def fixture(case, dimensions):
             "dense": (WORD, 19),
             "occupied": (WORD + "|", 16),
         }[name]
-        for i in range(60 if case == "redraw" else 100):
-            marker = chr(65 + 2 * index + i % 2) if case == "redraw" else str(i % 2)
+        for i in range(60 if redraw else 100):
+            marker = chr(65 + 2 * index + i % 2) if redraw else str(i % 2)
             line = marker + "  " + word * count
             # A shorter workload must not inherit the previous right edge.
             clear = "\033[2J" if i == 0 else ""
             frame = "\033[?2026h" + clear + "\033[H" + "\r\n".join([line] * 40) + "\033[?2026l"
             os.write(1, frame.encode())
-            time.sleep(0.020 if case == "redraw" else 0.025)
+            time.sleep(0.020 if redraw else 0.025)
         visual.checkpoint(dimensions, name)
     time.sleep(0.25)
 
 
-def measure(app, mode, case, out):
+def launch(app, mode, case, out, *, phase=False):
     selection = case == "selection"
     env = dict(os.environ, GHOSTTY_LOG="stderr")
     for key in list(env):
         if key.startswith("KHMER_") or key == "M2E_SELECTION":
             del env[key]
+    env["M2E_PHASE"] = "1" if phase else "0"
     if mode == "shared":
         env.update(KHMER_POC="1", KHMER_NATURAL="1", KHMER_AUTO_ROWS="1")
     if selection:
@@ -76,7 +78,12 @@ def measure(app, mode, case, out):
         visual.run_window(args, env, log, helper, title, dimensions, case, mode)
     logs = prefix.with_suffix(".log").read_text(errors="replace")
     size = json.loads(dimensions.read_text())
-    if selection:
+    return logs, size
+
+
+def measure(app, mode, case, out):
+    logs, size = launch(app, mode, case, out)
+    if case == "selection":
         samples = [(int(n), base64.b64decode(text).decode()) for n, text in
                    re.findall(r"M2E_SELECTION (\d+) ([A-Za-z0-9+/=]+)", logs)]
         expected = [MIXED, WORD, MIXED, WORD[-1], "|", WORD[-1] + "|", "|"]

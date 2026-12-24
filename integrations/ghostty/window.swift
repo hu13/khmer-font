@@ -37,7 +37,14 @@ if CommandLine.arguments.count == 3 {
     panel.level = .floating
     label.setFrameOrigin(NSPoint(x: 14, y: (size.height - label.frame.height) / 2))
     panel.contentView?.addSubview(label)
-    let owner = NSRunningApplication(processIdentifier: pid_t(pid))
+    // A cold launch may register with AppKit after the badge starts.
+    var owner: NSRunningApplication?
+    let deadline = ProcessInfo.processInfo.systemUptime + 10
+    repeat {
+        owner = NSRunningApplication(processIdentifier: pid_t(pid))
+        if owner != nil { break }
+        Thread.sleep(forTimeInterval: 0.05)
+    } while ProcessInfo.processInfo.systemUptime < deadline
     func position() {
         guard owner?.isTerminated == false else { exit(0) }
         let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],

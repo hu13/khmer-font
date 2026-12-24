@@ -125,6 +125,8 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 
 **Plain row investigation.** The [row dispatch retest](../benchmarks/results/row-dispatch.md) separated ASCII and disabled rows from the Khmer shaping and painting branches. Ten fresh paired trials remained inside the 2 ms redraw target. ASCII still crossed the 5% threshold against stock in both modes. Zero native run calls do not establish stock parity. Keep [#12](https://github.com/hu13/khmer-font/issues/12) and the visual approval gate open.
 
+**ASCII phase investigation at 5d042ed.** The [ten-trial split](../benchmarks/results/ascii-phases.md) measured +4.28% paired total p95 against stock in the shared build. The earlier threshold crossing varied across sessions. Update time rose 6.81%, while isolated archive and Metal controls stayed within the total p95 target. Profile row scanning, shaping and cell rebuilding under [#12](https://github.com/hu13/khmer-font/issues/12) before reconsidering defaults.
+
 **Exit when** both M2d and M2e pass. Then harden the shared placement ABI in M3. The Warp adapter is paused by project decision. A Rust core decision in M6 must retain the same host contract and fixtures.
 
 ## 3. Harden the Go core and Ghostty integration

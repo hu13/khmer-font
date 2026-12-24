@@ -362,3 +362,37 @@ Each run saves one stable, window-only PNG per workload and mode after its timed
 2. Look at `visual.json` for missing references, changed pixels or grid errors. The harness requires nonempty rows and a clear right margin on 120 × 40 fixtures. Shared rows also require at least one of the two scanlines at every row boundary to be clear above a luminance threshold of 100. Stock can retain its known tight spacing. Transient window thumbnails trigger a retry and two stable captures are required. Missing or unstable captures abort the run. Capture checks cannot establish linguistic correctness.
 3. After human review, store the approved PNGs under their original names, such as `shared-mixed.png`, in a separate, versioned directory per suite, font and display configuration. Use the same reviewed images for every trial. Never auto-approve a run or replace a reference merely to pass.
 4. Set `KHMER_APPROVED_IMAGES` to that directory and rerun into a fresh folder. All expected decoded RGB pixels and dimensions must match. Unapproved or mismatched runs exit nonzero, retaining `timings.pending.json` for diagnosis. Only a passing run publishes `report.json`. Performance budgets and full diagnostic controls remain separate release requirements.
+
+### Isolate ASCII update and draw time
+
+Use clean pinned checkouts. The runtime control links the archive through
+a reference at startup with the stock renderer unchanged. The Metal control
+applies only the two shader files, including the vertex input layout. Both
+controls, stock and the full patch get the same diagnostic probes. The full
+app runs twice per trial with the
+feature disabled or enabled. Use the same Zig and Xcode versions as above.
+
+```sh
+root="$PWD/bin/live"
+for mode in stock runtime metal full; do
+    tree="$root/isolate-$mode"
+    git -C "$GHOSTTY_REPO" worktree add --detach "$tree" 3b9972e41e7644502d808d324c3ba61697d490cd
+    python3 -B integrations/ghostty/isolate.py "$tree" "$mode"
+    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+done
+python3 -B integrations/ghostty/ascii_probe.py "$root" "$root/ascii-split"
+```
+
+The runner checks archive symbols with nm. It rotates five modes and reverses
+the order in the second set of five trials. Each fresh window replays the
+same 60 ASCII frames as the 120 × 40 redraw test. The phase boundary is
+between updateFrame and drawFrame(false). This includes CPU waits and
+submission overhead and excludes presentation. GPU execution time is
+unmeasured. Each frame records update, draw and total nanoseconds. The
+runner requires matching totals, zero mapping, placement and natural misses,
+the expected grid call count and stable final pixels within each grid type.
+It writes diagnostic data only. Use the full matrix with reviewed images for
+a release decision.
+
+Recompute the diagnostic table from a complete raw file with
+`python3 -B integrations/ghostty/ascii_probe.py --summary "$root/ascii-split/phases.pending.json"`.
