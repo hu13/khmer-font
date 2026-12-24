@@ -159,6 +159,7 @@ Run `make help` for the full list. The root [Makefile](Makefile) includes [build
 | `make corpus KTE_CORPUS=/path/to/khmer_corpus.json` | Compare the engine with the [pinned reference](benchmarks/results/phase-0.md). |
 | `make styles KTE_CORPUS=/path/to/khmer_corpus.json` | Render the macOS [style checks](integrations/ghostty/poc.md#style-and-size-reference-checks) under `bin/fit/styles`. |
 | `make pdf` | Export [the slides](presentation.md) to `bin/deck/presentation.pdf` with npx, Marp and Chrome. |
+| `make marp` | Export every `.md` file with `marp: true` in its front matter to PDF under `bin/deck/`. This preserves subdirectories and includes new, untracked decks unless Git ignores them. |
 | `make artifacts` | Build the PDF and package the existing offline HTML demos and slide sources in `bin/khmer-rendering.zip`. |
 | `make clean` | Remove compiled binaries, headers, PDF and ZIP. Keep captures and experiment evidence. |
 
