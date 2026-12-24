@@ -182,7 +182,7 @@ pub const PhrasePen = struct {
     }
 };
 
-pub const Padding = enum(u8) { none, before, after };
+pub const Padding = enum(u8) { none, before, after, contained };
 
 /// Cursor columns and selection endpoints are inclusive. The shaping run
 /// uses a half-open interval. Only exclude the cells actually in use.
@@ -232,6 +232,10 @@ pub fn phraseOrigin(positions: anytype, advances: anytype, indices: anytype, poi
     // Moving an isolated cluster cannot improve internal spacing. Compare
     // mapped columns, since several glyphs can share the same base.
     if (separators == 0 and points[0].cluster == points[points.len - 1].cluster) return null;
+    if (padding == .contained) {
+        if (separators != 0 or (room - 1) * 255 < (room + excess) * 230) return null;
+        return 0;
+    }
     // A trailing blank at the end of the line lets the word keep its
     // true origin. Never use a following printable cell.
     return if (padding == .after) 0 else -@ceil(excess);

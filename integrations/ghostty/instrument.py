@@ -90,6 +90,18 @@ edit("macos/Sources/Ghostty/Surface View/SurfaceView_AppKit.swift",
                 DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
                     self?.probeSelection(0, 0.1, 3.9)
                 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+                    self?.probeSelection(2, 5.05, 5.95)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in
+                    self?.probeSelection(2, 6.05, 6.95)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                    self?.probeSelection(2, 5.05, 6.95)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
+                    self?.probeSelection(2, 6.95, 6.05)
+                }
             }
 """)
 

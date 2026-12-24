@@ -178,27 +178,65 @@ def occupied_ink(folder, rows):
     """Measure painted masks independently of advance widths (sample 6)."""
     from PIL import ImageChops
     log = (folder / "run0-.log").read_text()
-    width, height = map(int, re.search(r"cell_px=(\d+) row_px=(\d+)", log).groups())
+    measured = set(re.findall(r"cell_px=(\d+) row_px=(\d+)", log))
+    if len(measured) != 1:
+        raise ValueError("Expected one measured grid")
+    width, height = map(int, measured.pop())
     report = []
     for i in range(4):
         with Image.open(folder / f"run0-{i}.png") as shot:
             image = shot.convert("RGB")
         x = (image.width - 56 * width) // 2
         y = (image.height - rows * height) // 2
+        if not (0 <= 2*x < width and 0 <= 2*y < height and
+                image.size == (56 * width + 2*x, rows * height + 2*y)):
+            raise ValueError("Unexpected ink fixture geometry")
+
         def band(row):
             top = y + row * height
             return image.crop((x, top, x + 7 * width, top + height))
         pair, word, bar, free = [band(row) for row in range(4)]
+
         def mask(im):
             return im.convert("L").point(lambda v: 255 if v > 100 else 0)
         bar_mask = mask(bar)
         bounds = [mask(im).getbbox() for im in (word, bar, free)]
         if any(b is None for b in bounds):
             raise ValueError("Missing ink control")
+        # A coloured stroke may be darker than the background in one
+        # channel. Copy the entire isolated stroke including antialiasing.
+        background = Image.new("RGB", bar.size, bar.getpixel((0, 0)))
+        r, g, b = ImageChops.difference(bar, background).split()
+        painted = ImageChops.lighter(ImageChops.lighter(r, g), b).point(lambda v: 255 if v else 0)
+        composite = Image.composite(bar, word, painted)
         changed = ImageChops.difference(pair, bar)
         changed.paste((0, 0, 0), mask=ImageChops.invert(bar_mask))
+        # Compare spacing in the bounded word with the same word at its
+        # natural width. A clean bar alone can hide collapsed inner gaps.
+        gaps = ink_gaps(word.convert("L"), (0, 0, word.width, height), 100)
+        natural = ink_gaps(free.convert("L"), (0, 0, free.width, height), 100)
         report.append(dict(word=bounds[0], bar=bounds[1], unpadded=bounds[2],
+                           gaps=gaps, natural_gaps=natural,
                            shared_pixels=sum(ImageChops.multiply(mask(word), bar_mask).getdata()) // 255,
                            bar_changed=changed.getbbox() is not None,
-                           composite_matches=ImageChops.difference(pair, ImageChops.lighter(word, bar)).getbbox() is None))
+                           composite_matches=ImageChops.difference(pair, composite).getbbox() is None))
     return report
+
+def check_occupied_ink(report, *, sample6=True):
+    """Keep observations available even if a neighbour changes."""
+    if len(report) != 4:
+        raise ValueError("Missing bar controls")
+    for i, item in enumerate(report):
+        if item["shared_pixels"] or item["bar_changed"] or not item["composite_matches"]:
+            raise ValueError(f"Occupied neighbour changed in case {i}: {item}")
+
+        if sample6:
+            bounded = item["gaps"]
+            natural = item["natural_gaps"]
+            if len(bounded) != 4 or len(natural) != 4:
+                raise ValueError(f"Missing sample 6 gaps in case {i}: {bounded}, {natural}")
+            scale = ((item["word"][2] - item["word"][0]) /
+                     (item["unpadded"][2] - item["unpadded"][0]))
+            for (x, w), (ref, gap) in zip(bounded, natural):
+                if abs(x - scale * ref) > 2 or abs(x + w - scale * (ref + gap)) > 2:
+                    raise ValueError(f"Distorted spacing in case {i}: {bounded}, {natural}")

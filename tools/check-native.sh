@@ -11,3 +11,4 @@ CGO_ENABLED=1 go build -buildmode=c-archive -o "$out/libkhmer.a" ./ffi/go
 zig translate-c -lc include/khmer.h > "$out/khmer_c.zig"
 cp bindings/zig/layout.zig tests/zig/placement.zig tests/fixtures/placement.json "$out/"
 zig test -lc "$out/libkhmer.a" --dep khmer-c -Mroot="$out/placement.zig" -Mkhmer-c="$out/khmer_c.zig"
+zig test bindings/zig/ink.zig

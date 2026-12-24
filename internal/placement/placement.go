@@ -103,18 +103,19 @@ const (
 	None Padding = iota
 	Before
 	After
+	Contained // host can fit the complete raster run within its original cells
 )
 
 // AvailablePadding checks the run [start,end) and its reserved blank cells.
 // Cursor and ordered selection endpoints are inclusive.
 func AvailablePadding(start, end uint16, side Padding, cursor *uint16, selection *[2]uint16) Padding {
-	if end <= start || (side != Before && side != After) {
+	if end <= start || (side != Before && side != After && side != Contained) {
 		return None
 	}
 	left, right := int(start), int(end)
 	if side == Before {
 		left = max(0, left-2)
-	} else {
+	} else if side == After {
 		right++
 	}
 	if cursor != nil && int(*cursor) >= left && int(*cursor) < right {
@@ -145,7 +146,7 @@ func RowPadding(height, baseline uint32, ascent, descent, em float64) (uint32, u
 // writing one origin per glyph. False leaves dst untouched for native fallback.
 func PlaceInto(points []Scalar, glyphs []Glyph, cell float64, cols uint16, side Padding, dst []float64) bool {
 	room := cell * float64(cols)
-	if len(points) == 0 || len(points) > MaxScalars || len(glyphs) == 0 || len(dst) < len(glyphs) || side > After || !(room > 0 && room <= 32767) {
+	if len(points) == 0 || len(points) > MaxScalars || len(glyphs) == 0 || len(dst) < len(glyphs) || side > Contained || !(room > 0 && room <= 32767) {
 		return false
 	}
 	limit := math.Floor(cell * 0.75)
@@ -170,6 +171,11 @@ func PlaceInto(points []Scalar, glyphs []Glyph, cell float64, cols uint16, side 
 	if excess > 0 {
 		first, last := points[0], points[len(points)-1]
 		if (first.Codepoint >= 0x17e0 && first.Codepoint <= 0x17e9) || last.Codepoint == ' ' || side == None || spaces > 1 || math.Ceil(excess) > limit || (spaces == 0 && first.Cluster == last.Cluster) {
+			return false
+		}
+		// Preserve natural positions for the host's bounded whole-word
+		// transform. Spaces and large deficits keep the existing fallback.
+		if side == Contained && (spaces != 0 || (room-1)*255 < (room+excess)*230) {
 			return false
 		}
 		if side == Before {

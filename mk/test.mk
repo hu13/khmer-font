@@ -42,3 +42,4 @@ bench-native: ## Compare complete Zig placement with batched C/Go placement
 	CGO_ENABLED=1 $(GO) build -buildmode=c-archive -o bin/placement/libkhmer.a ./ffi/go
 	zig translate-c -lc include/khmer.h >bin/placement/khmer_c.zig
 	zig run -O ReleaseFast -lc bin/placement/libkhmer.a --dep khmer-c -Mroot=bindings/zig/native_bench.zig -Mkhmer-c=bin/placement/khmer_c.zig
+	zig run -O ReleaseFast -lc bindings/zig/ink_bench.zig

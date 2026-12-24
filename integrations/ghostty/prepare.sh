@@ -17,7 +17,9 @@ mkdir "$host/khmer-poc"
 CGO_ENABLED=1 go build -buildmode=c-archive -o "$host/khmer-poc/libkhmer.a" ./ffi/go
 cp include/khmer.h "$host/khmer-poc/"
 cp bindings/zig/layout.zig "$host/src/font/shaper/khmer_layout.zig"
+cp bindings/zig/ink.zig "$host/src/font/shaper/khmer_ink.zig"
 git -C "$host" apply "$patch"
+git -C "$host" apply "$PWD/integrations/ghostty/ink.patch"
 if [ "${KHMER_SHARED:-0}" = 1 ]; then
     git -C "$host" apply "$PWD/integrations/ghostty/shared.patch"
 fi

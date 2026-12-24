@@ -61,7 +61,9 @@ int32_t khmer_fit_v1(int32_t left, int32_t bottom, int32_t right, int32_t top,
  * At most 256 scalars and 512 glyphs per call. Never split a longer run. */
 typedef struct { uint32_t codepoint, cluster; } khmer_scalar_t;
 typedef struct { double x, advance; uint32_t source; } khmer_glyph_t;
-enum { KHMER_NONE, KHMER_BEFORE, KHMER_AFTER };
+/* CONTAINED requires the host to bound the final raster quads as a group.
+ * Natural origins may exceed the grid. Never draw them unadjusted. */
+enum { KHMER_NONE, KHMER_BEFORE, KHMER_AFTER, KHMER_CONTAINED };
 enum { KHMER_NATURAL, KHMER_AUTO };
 int32_t khmer_place_v1(const khmer_scalar_t *points, size_t point_count,
                        const khmer_glyph_t *glyphs, size_t glyph_count,

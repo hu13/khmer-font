@@ -1,0 +1,97 @@
+--- a/src/renderer/generic.zig
++++ b/src/renderer/generic.zig
+@@ -2989,6 +2989,8 @@
+             var shaper_run: ?font.shape.TextRun = try run_iter.next(self.alloc);
+             var shaper_cells: ?[]const font.shape.Cell = null;
+             var shaper_cells_i: usize = 0;
++            var ink_start: usize = 0;
++            var ink_end: ?usize = null;
+
+             for (
+                 0..,
+@@ -3334,6 +3336,13 @@
+                     // violated, this logic breaks.
+
+                     const first_quad = self.cells.fg_rows[y + 1].items.len;
++                    const protect = @hasField(shaderpkg.CellText, "fit_x") and run.khmer_natural and
++                        global.khmer.auto_rows and (run.khmer_padding == .none or run.khmer_padding == .contained) and
++                        @as(usize, run.offset) + run.cells < cells_len;
++                    if (protect and shaper_cells_i == 0) {
++                        ink_start = first_quad;
++                        ink_end = first_quad;
++                    }
+                     var complete = true;
+                     while (shaper_cells_i < shaped_cells.len and
+                         run.offset + shaped_cells[shaper_cells_i].x == x) : ({
+@@ -3355,6 +3364,17 @@
+                                 .{ x, y, err },
+                             );
+                         };
++                    }
++                    if (protect) {
++                        // Skip partial runs and interleaved decorations. Row
++                        // storage may grow while appending, so retain indices.
++                        const row_quads = self.cells.fg_rows[y + 1].items;
++                        ink_end = if (complete and ink_end == first_quad) row_quads.len else null;
++                        if (ink_end != null and shaper_cells_i == shaped_cells.len) {
++                            _ = @import("../font/shaper/khmer_ink.zig").contain(
++                                row_quads[ink_start..], run.offset, run.cells, self.grid_metrics.cell_width,
++                            );
++                        }
+                     }
+                     if (@hasField(shaderpkg.CellText, "fit_x") and run.khmer_fit and complete and cell.codepoint() >= 0x1780 and cell.codepoint() <= 0x17ff) {
+                         const quads = self.cells.fg_rows[y + 1].items[first_quad..];
+--- a/src/renderer/shaders/shaders.metal
++++ b/src/renderer/shaders/shaders.metal
+@@ -553,6 +553,7 @@
+   float4 color [[flat]];
+   float4 bg_color [[flat]];
+   uint8_t fitted [[flat]];
++  uint2 glyph_origin [[flat]];
+   float2 tex_coord;
+ };
+
+@@ -613,7 +614,9 @@
+   // to the left of the glyph, so it works as the x offset directly.
+
+   out.fitted = in.fit_x != 255 || in.fit_y != 255;
+-  float2 size = float2(in.glyph_size) * (float2(in.fit_x, in.fit_y) / 255.0f);
++  // Snap scaled edges to pixels. A fractional last pixel can sample the
++  // neighbouring atlas entry even when the quad fits on the screen.
++  float2 size = max(float2(1.0f), round(float2(in.glyph_size) * (float2(in.fit_x, in.fit_y) / 255.0f)));
+   float2 offset = float2(in.bearings);
+
+   offset.y = uniforms.cell_size.y - offset.y;
+@@ -627,7 +630,9 @@
+   // Calculate the texture coordinate in pixels. This is NOT normalized
+   // (between 0.0 and 1.0), and does not need to be, since the texture will
+   // be sampled with pixel coordinate mode.
+-  out.tex_coord = float2(in.glyph_pos) + float2(in.glyph_size) * corner;
++  out.glyph_origin = in.glyph_pos;
++  out.tex_coord = float2(in.glyph_size) * corner;
++  if (!out.fitted) out.tex_coord += float2(in.glyph_pos);
+
+   // Get our color. We always fetch a linearized version to
+   // make it easier to handle minimum contrast calculations.
+@@ -710,7 +715,9 @@
+
+       // Fetch our alpha mask for this pixel.
+       constexpr sampler smoothSampler(coord::pixel, address::clamp_to_edge, filter::linear);
+-      float a = in.fitted ? textureGrayscale.sample(smoothSampler, in.tex_coord).r
++      // Quantize local coordinates before adding the variable atlas origin.
++      float2 fitted_coord = float2(in.glyph_origin) + round(in.tex_coord * 256.0f) / 256.0f;
++      float a = in.fitted ? textureGrayscale.sample(smoothSampler, fitted_coord).r
+                           : textureGrayscale.sample(textureSampler, in.tex_coord).r;
+
+       // Linear blending weight correction corrects the alpha value to
+--- a/src/font/shaper/run.zig
++++ b/src/font/shaper/run.zig
+@@ -373,6 +373,8 @@
+             else if (j == max and j < cells.len and cells[j].wide == .narrow and
+                 cells[j].content_tag == .codepoint and cells[j].codepoint() == 0 and !cells[j].hasStyling())
+                 .after
++            else if (j < max and j - self.i >= 2)
++                .contained
+             else
+                 .none;
+             break :padding khmer_layout.availablePadding(self.i, j, side, self.opts.cursor_x, self.opts.selection);

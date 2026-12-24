@@ -238,10 +238,11 @@ def capture(base, patched, source, out, natural=False, extra_height=0, *, repeat
         if differences:
             raise RuntimeError(f"Decoded pixel changes {differences}")
         if ink:
-            from clearance import occupied_ink
+            from clearance import check_occupied_ink, occupied_ink
             report = occupied_ink(out, grid_rows)
             (out / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
             print(report)
+            check_occupied_ink(report)
             return
         if matrix:
             from clearance import horizontal_matrix

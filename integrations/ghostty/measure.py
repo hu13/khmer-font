@@ -24,8 +24,8 @@ def fixture(case, dimensions):
     dimensions.write_text(json.dumps(list(size)))
     os.write(1, b"\033[?25l\033[2J\033[H")
     if case == "selection":
-        os.write(1, (MIXED + "\r\n06  " + WORD + "\033[6;1H").encode())
-        time.sleep(6)
+        os.write(1, (MIXED + "\r\n06  " + WORD + "\r\n" + WORD + "|\033[6;1H").encode())
+        time.sleep(10)
         return
     for i in range(100):
         # Alternate the ASCII row marker so the grid changes, reusing Khmer runs.
@@ -64,11 +64,12 @@ def measure(app, mode, case, out):
     if selection:
         samples = [(int(n), base64.b64decode(text).decode()) for n, text in
                    re.findall(r"M2E_SELECTION (\d+) ([A-Za-z0-9+/=]+)", logs)]
-        if any(s not in (WORD, MIXED) for _, s in samples):
+        expected = [MIXED, WORD, MIXED, WORD[-1], "|", WORD[-1] + "|", "|"]
+        if any(s not in expected for _, s in samples):
             raise ValueError("unexpected selection in fixture window")
         copies = re.findall(r"M2E_COPY (\d)", logs)
-        return dict(size=size, selections=samples, copies=copies, passed=copies==["1"]*3 and len(samples)==3 and
-                    [s for _,s in samples]==[MIXED,WORD,MIXED] and samples[-1][0]!=samples[0][0])
+        return dict(size=size, selections=samples, copies=copies, passed=copies == ["1"] * len(expected) and
+                    [s for _, s in samples] == expected and samples[2][0] != samples[0][0])
     frames = [list(map(int, m)) for m in re.findall(r"M2E_FRAME (\d+) (\d+) (\d+) (\d+)", logs)]
     if len(frames)<90 or size != [120,40]:
         raise ValueError((case, size, len(frames)))

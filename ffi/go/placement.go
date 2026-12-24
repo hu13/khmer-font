@@ -40,7 +40,7 @@ func khmer_place_v1(p *C.khmer_input_scalar, n C.size_t, g *C.khmer_input_glyph,
 			status = C.KHMER_INTERNAL
 		}
 	}()
-	if p == nil || g == nil || n == 0 || m == 0 || (dst == nil && cap != 0) || side > C.KHMER_AFTER || mode > C.KHMER_AUTO {
+	if p == nil || g == nil || n == 0 || m == 0 || (dst == nil && cap != 0) || side > C.KHMER_CONTAINED || mode > C.KHMER_AUTO {
 		return C.KHMER_INVALID_ARGUMENT
 	}
 	if n > math.MaxInt/C.sizeof_khmer_scalar_t || m > math.MaxInt/C.sizeof_khmer_glyph_t || cap > math.MaxInt/8 {
