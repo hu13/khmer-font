@@ -510,15 +510,15 @@ Use a fresh disposable Ghostty checkout at `3b9972e41e7644502d808d324c3ba61697d4
 
 ```sh
 CORPUS=integrations/ghostty/playground/mixed-khmer.txt
-KHMER_ENGINE=zig make ghostty-prepare HOST="$HOST"
+KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
 python3 -B integrations/ghostty/playground.py prepare "$HOST"
 make ghostty-build HOST="$HOST" GHOSTTY_ZIG="$GHOSTTY_ZIG"
 mkdir -p bin
-python3 -B integrations/ghostty/playground.py package "$HOST" "$CORPUS" bin/Ghostty-Khmer-Zig
-unzip -tq bin/Ghostty-Khmer-Zig.zip
+python3 -B integrations/ghostty/playground.py package "$HOST" "$CORPUS" bin/Ghostty-Khmer-Zig-Balanced
+unzip -tq bin/Ghostty-Khmer-Zig-Balanced.zip
 ```
 
-Omit both playground steps for the ordinary opt-in host. Enable it with `KHMER_POC=1 KHMER_NATURAL=1 KHMER_AUTO_ROWS=1`. The playground alone turns these on at startup and uses a distinct local bundle ID, bundled settings and ad-hoc signature. It is intended for local testing. The default engine remains Go. `KHMER_SHARED=0` selects the older Go-backed reference and cannot be combined with Zig.
+This recipe defaults to Balanced for the local playground. To reproduce the original tall rows, omit `KHMER_GRID=stock`. Omit both playground steps for the ordinary opt-in host. Enable it with `KHMER_POC=1 KHMER_NATURAL=1 KHMER_AUTO_ROWS=1`. The playground alone turns these on at startup and uses a distinct local bundle ID, bundled settings and ad-hoc signature. It is intended for local testing. The default engine remains Go. `KHMER_SHARED=0` selects the older Go-backed reference and cannot be combined with Zig.
 
 Use Zig 0.16 for standalone checks. Run `zig test bindings/zig/khmer_native.zig` without Go. Run `KTE_CORPUS=/path/to/khmer_corpus.json make native` to include the optional pinned corpus in differential tests with the Go archive. For dedicated background diagnostics, use a separate fresh checkout and run `KHMER_ENGINE=zig python3 -B integrations/ghostty/dynamic_probe.py "$HOST" full` in place of preparation. The instrumented counters measure algorithm invocations. Zig makes zero Go calls. Never package an instrumented build.
 
@@ -526,7 +526,7 @@ Use Zig 0.16 for standalone checks. Run `zig test bindings/zig/khmer_native.zig`
 
 The original automatic row probe reserves vertical room even for ASCII. Compact restored stock rows, but resizing each run changed the apparent height of identical letters. Uniform measures a fixed Khmer sample across four styles at grid creation. [GridFit](../../bindings/zig/ink.zig) computes one proportional scale and baseline offset, with two pixels of clearance per edge and one for rounding. A [native patch](stock-grid.patch) creates at most four dedicated CoreText face copies. Compatible Khmer runs select the copy and include the index and baseline shift in the shape cache key. The grid, original faces and logical text stay unchanged. A new grid recalculates the metrics.
 
-Use the [Go-free build instructions](#go-free-zig-experiment) with a fresh checkout and the following preparation command. Use a new output directory such as `bin/Ghostty-Khmer-Zig-Uniform` when packaging. The Uniform app has its own bundle ID.
+Use the [Go-free build instructions](#go-free-zig-experiment) with a fresh checkout and the following preparation command. To reproduce Uniform, append `--uniform` to both playground.py commands and package to `bin/Ghostty-Khmer-Zig-Uniform`. The Uniform app has its own bundle ID.
 
 ```sh
 KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"
@@ -540,7 +540,7 @@ The fixture includes corpus lines 26–32 and checks the vertical bounds of ក 
 
 The Uniform review found 12 px letters too small at 15 pt. Balanced keeps its grid-wide font size calculation and adds Ghostty’s `adjust-cell-height = 20%` via a bundled profile. Every row gains space, including ASCII. The engine code is unchanged. At 15 pt on the tested 2× display the result was 48 px per row and a 15 px high ក. See the [captures and limitations](../../benchmarks/results/zig-native/balanced/README.md).
 
-Follow the stock grid preparation above. Use a fresh host and append `--balanced` to both packaging commands so the bundle identity and configuration match.
+The owner selected Balanced after comparing six modes. It is the default for the local stock-grid playground. The explicit `--balanced` flag remains supported for both commands. Use a fresh host.
 
 ```sh
 KHMER_ENGINE=zig KHMER_GRID=stock make ghostty-prepare HOST="$HOST"

@@ -43,3 +43,20 @@ class PlaygroundTest(unittest.TestCase):
         with patch.object(playground, "compact", return_value=False):
             with self.assertRaisesRegex(ValueError, "KHMER_GRID=stock"):
                 playground.bundle_id(None, True)
+
+    def test_balanced_default_is_scoped_to_stock_grid_playground(self):
+        with TemporaryDirectory() as folder:
+            host = Path(folder)
+            font = host / "src/font"
+            (font / "shaper").mkdir(parents=True)
+            grid = font / "SharedGrid.zig"
+            grid.write_text("")
+            self.assertFalse(playground.select_balanced(host))
+            grid.write_text("// Khmer stock grid.")
+            self.assertTrue(playground.select_balanced(host))
+            self.assertTrue(playground.select_balanced(host, "--balanced"))
+            self.assertFalse(playground.select_balanced(host, "--uniform"))
+            (font / "shaper/khmer_overflow.zig").touch()
+            self.assertFalse(playground.select_balanced(host))
+            with self.assertRaises(ValueError):
+                playground.select_balanced(host, "--balanced")

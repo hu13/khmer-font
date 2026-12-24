@@ -155,12 +155,19 @@ def package(host, corpus, out, balanced=False):
     sign_and_archive(app, balanced)
 
 
+def select_balanced(host, flag=None):
+    eligible = compact(host) and not overflow(host)
+    if flag is not None and not eligible:
+        raise ValueError(f"{flag} requires KHMER_GRID=stock")
+    return eligible and flag != "--uniform"
+
+
 if __name__ == "__main__":
-    balanced = sys.argv[-1] == "--balanced"
-    args = [Path(arg).resolve() for arg in (sys.argv[2:-1] if balanced else sys.argv[2:])]
+    flag = sys.argv[-1] if sys.argv[-1] in ("--balanced", "--uniform") else None
+    args = [Path(arg).resolve() for arg in (sys.argv[2:-1] if flag else sys.argv[2:])]
     if sys.argv[1:] and sys.argv[1] == "prepare" and len(args) == 1:
-        prepare(*args, balanced=balanced)
+        prepare(*args, balanced=select_balanced(args[0], flag))
     elif sys.argv[1:] and sys.argv[1] == "package" and len(args) == 3:
-        package(*args, balanced=balanced)
+        package(*args, balanced=select_balanced(args[0], flag))
     else:
-        raise SystemExit("playground.py prepare HOST [--balanced] | package HOST CORPUS OUTPUT_DIRECTORY [--balanced]")
+        raise SystemExit("playground.py prepare HOST | package HOST CORPUS OUTPUT_DIRECTORY [--balanced | --uniform]")
