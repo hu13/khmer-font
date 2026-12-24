@@ -61,6 +61,14 @@ first. Type to search:
 
 ![The font menu with a preview of each Khmer font](docs/fonts.png)
 
+### Codex on macOS
+
+Codex counts Khmer spacing vowels as separate columns when it redraws text.
+On macOS, khmer-font follows this rule when you run `khmer-font run codex`
+or start `codex` as a foreground job inside a wrapped shell. The shell keeps
+its usual widths when you suspend or quit Codex. An explicit
+`KHMER_FONT_WIDTHS` setting takes priority for the entire session.
+
 ### Restart after changing the font or size
 
 The last message shows the steps for the terminal you use:

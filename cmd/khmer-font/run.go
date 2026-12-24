@@ -7,7 +7,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,6 +48,18 @@ func windowSize() (cols, rows int, err error) {
 	return 80, 24, nil // watchSize corrects it as soon as the real size is known
 }
 
+// Codex positions its redraws by counting Khmer spacing vowels as columns,
+// even on macOS. Match the application's grid before joining its output.
+func commandWidths(command, system string) string {
+	if widths := os.Getenv("KHMER_FONT_WIDTHS"); widths != "" {
+		return widths
+	}
+	if system == "darwin" && filepath.Base(command) == "codex" {
+		return "linux"
+	}
+	return consoleWidths()
+}
+
 // run starts a command, or the user's shell, with its Khmer joined.
 func run(args []string) (int, error) {
 	if inside() {
@@ -62,10 +76,7 @@ func run(args []string) (int, error) {
 	if atPrompt {
 		args = shell()
 	}
-	widths := os.Getenv("KHMER_FONT_WIDTHS")
-	if widths == "" {
-		widths = consoleWidths()
-	}
+	widths := commandWidths(args[0], runtime.GOOS)
 	place := newFront()
 	inner, err := startChild(args, cols, rows)
 	if err != nil {
@@ -80,6 +91,11 @@ func run(args []string) (int, error) {
 
 	var mu sync.Mutex
 	s := screen.New(cols, rows, widths)
+	// A wrapped shell can switch foreground jobs between any two redraws.
+	// The prompt ticker runs too late for the first frame after launch or fg.
+	if runtime.GOOS == "darwin" && widths == "" {
+		s.CountSpacingVowels = func() bool { return inner.program() == "codex" }
+	}
 	s.Reply = func(answer string) { go inner.Write([]byte(answer)) }
 	fmt.Print(strings.Repeat("\n", rows-1) + "\x1b[H") // start on an empty screen, keep the old one in scrollback
 

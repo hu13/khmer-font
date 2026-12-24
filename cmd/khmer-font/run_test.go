@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"khmer-font/internal/khmer"
+	"khmer-font/internal/screen"
 )
 
 // The test program plays three parts: the tests, khmer-font itself, and a small program
@@ -61,6 +62,11 @@ func sizedSession(t *testing.T, cols, rows int, keys map[string]string, args ...
 	t.Setenv("TERM", "xterm-256color")
 	c, err := startChild(append([]string{self, "run", self}, args...), cols, rows)
 	must(t, err)
+	return collectSession(t, c, keys)
+}
+
+func collectSession(t *testing.T, c child, keys map[string]string) (drawn string, code int) {
+	t.Helper()
 	output := make(chan string, 64)
 	go func() {
 		defer close(output)
@@ -139,5 +145,25 @@ func TestSessionTyping(t *testing.T) {
 	}
 	if code != 0 {
 		t.Errorf("exit code %d", code)
+	}
+}
+
+func TestCodexKhmerRedraw(t *testing.T) {
+	t.Setenv("KHMER_FONT_WIDTHS", "")
+	// Codex overwrites a previous line using absolute cursor positions.
+	for _, tc := range []struct{ redraw, want string }{
+		{"ភា\x1b[1;5Hសា\x1b[1;7Hខ្មែ\x1b[1;10Hរ", "ភាសាខ្មែរ"},
+		{"សួស្តី! តើ\x1b[1;10Hអ្នកសុខសប្បា\x1b[1;19Hយជា\x1b[1;22Hទេ\x1b[1;24H?", "សួស្តី! តើអ្នកសុខសប្បាយជាទេ?"},
+	} {
+		s := screen.New(80, 4, commandWidths("/opt/homebrew/bin/codex", "darwin"))
+		s.Write([]byte("  old text from previous frame\x1b[1;3H" + tc.redraw + "\x1b[K"))
+		s.Flush()
+		if got := khmer.Decode(string(s.Take())); !strings.Contains(got, tc.want) {
+			t.Errorf("want %q in redraw, got %q", tc.want, got)
+		}
+	}
+	t.Setenv("KHMER_FONT_WIDTHS", "mac")
+	if commandWidths("codex", "darwin") != "mac" {
+		t.Fatal("ignored explicit width override")
 	}
 }

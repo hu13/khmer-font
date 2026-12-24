@@ -240,3 +240,28 @@ func TestWrapAtRightEdge(t *testing.T) {
 		}
 	}
 }
+
+func TestForegroundSpacingVowels(t *testing.T) {
+	s := New(80, 4, "mac")
+	calls := 0
+	codex := true
+	s.CountSpacingVowels = func() bool { calls++; return codex }
+	s.Write([]byte("plain text កិ"))
+	// Split the spacing vowel across two reads. Only the completed rune
+	// needs the current job's width rule.
+	s.Write([]byte("ក\xe1\x9e"))
+	if calls != 0 {
+		t.Fatal("queried the foreground job without a spacing vowel")
+	}
+	x := s.x
+	s.Write([]byte("\xb6កាកិ"))
+	if calls != 1 || s.x-x != 4 {
+		t.Fatalf("first redraw: %d probes, advanced %d columns", calls, s.x-x)
+	}
+	codex = false
+	x = s.x
+	s.Write([]byte("កាកិ"))
+	if calls != 2 || s.x-x != 2 {
+		t.Fatalf("shell redraw: %d probes, advanced %d columns", calls, s.x-x)
+	}
+}
