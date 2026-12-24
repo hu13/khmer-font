@@ -16,6 +16,7 @@ def run(stock, shared, out):
     subprocess.run(["swiftc", here.with_name("window.swift"), "-o", out / "window"], check=True)
     folder = out / "0"
     folder.mkdir()
+    changed = []
     for mode, app in (("stock", stock), ("disabled", shared), ("shared", shared)):
         logs, size = measure.launch(app, mode, "redraw", folder, background=True)
         if "M2E_BACKGROUND_V2" not in logs or size != [120, 40]:
@@ -24,8 +25,11 @@ def run(stock, shared, out):
             path = folder / f"{mode}-{case}.png"
             visual.check_grid(path, case)
             if visual.pixels(path) != visual.pixels(refs / path.name):
-                raise ValueError(f"pixels differ from approved redraw reference in {path}")
-            print(f"{path.name} matched", flush=True)
+                changed.append(path.name)
+            else:
+                print(f"{path.name} matched", flush=True)
+    if changed:
+        raise ValueError(f"pixels differ from approved redraw references in {folder}: {changed}")
 
 
 if __name__ == "__main__":

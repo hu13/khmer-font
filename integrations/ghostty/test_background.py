@@ -51,4 +51,4 @@ class BackgroundTest(unittest.TestCase):
             visual.run_window(["app"], {}, None, "helper", "title", folder / "grid.json",
                               "ascii", "stock", background=True)
             popen.assert_called_once()
-            capture.assert_called_once_with("helper", 7, folder / "stock-ascii.png", True)
+            capture.assert_called_once_with("helper", 7, folder / "stock-ascii.png", True, 120)

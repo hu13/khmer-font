@@ -447,3 +447,34 @@ from fresh trees using the steps above. Version 2 declares LSBackgroundOnly,
 keeps activation prohibited on config reload and fails if the test app
 becomes active. The rerun matched all 12 approved images with both guards
 enabled. The runner rejects version 1 before launch.
+
+### Background allocation and cache diagnostics
+
+Use disposable, separate clones for these counters. Set `GHOSTTY_REPO` to a
+local repository containing the pinned revision and `GHOSTTY_ZIG` to the
+absolute Zig 0.17.1 path. Keep the Xcode override local to the build.
+
+```sh
+(
+    set -e
+    for mode in stock full; do
+        tree="$PWD/bin/live/dyn-$mode"
+        git clone --no-hardlinks "$GHOSTTY_REPO" "$tree"
+        git -C "$tree" checkout --detach 3b9972e41e7644502d808d324c3ba61697d490cd
+        python3 -B integrations/ghostty/dynamic_probe.py "$tree" "$mode"
+        DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+    done
+)
+make ghostty-dynamic
+```
+
+The command requires background-only builds with the dynamic probe. It checks
+the final pixels after scrolling, edits and unchanged callbacks against the
+initial grid in each mode. The helper captures only fixture windows. Keep
+the computer awake. See [the measurement notes](../../benchmarks/results/dynamic.md)
+for the counter boundaries and timing limitations. To recalculate the
+diagnostic summary without opening windows, run
+
+```sh
+python3 -B integrations/ghostty/dynamic_report.py benchmarks/results/dynamic.pending.json
+```

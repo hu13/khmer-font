@@ -61,3 +61,12 @@ ghostty-background: ## Check 12 macOS redraw captures behind the desktop with de
 	$(PYTHON) -B $(GHOSTTY)/background_check.py \
 	  "$(abspath $(BACKGROUND_ROOT))/stock/Ghostty.app/Contents/MacOS/ghostty" \
 	  "$(abspath $(BACKGROUND_ROOT))/full/Ghostty.app/Contents/MacOS/ghostty" "$$out/run"
+
+.PHONY: ghostty-dynamic
+DYNAMIC_ROOT ?= bin/live
+ghostty-dynamic: ## Measure scrolling, edits and unchanged callbacks behind the macOS desktop
+	@mkdir -p bin/live
+	@out=$$(mktemp -d bin/live/dynamic.XXXXXX) && echo "Results in $$out/run" && \
+	$(PYTHON) -B $(GHOSTTY)/dynamic.py "$(DYNAMIC_ROOT)" "$$out/run" 10 && \
+	$(PYTHON) -B $(GHOSTTY)/dynamic_report.py "$$out/run" > "$$out/summary.json" && \
+	echo "Background diagnostics in $$out/summary.json"

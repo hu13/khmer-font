@@ -57,7 +57,7 @@ def check_grid(path, case):
             raise ValueError(f"Empty workload row {row + 1}")
 
 
-def capture(helper, pid, path, background=False):
+def capture(helper, pid, path, background=False, width=120):
     previous = None
     for _ in range(12):
         time.sleep(.2)
@@ -75,7 +75,7 @@ def capture(helper, pid, path, background=False):
             # macOS may briefly return a scaled thumbnail during a transition.
             previous = None
             continue
-        if not path.name.endswith("-selection.png") and (current[0][0] % 120 or current[0][1] % 40):
+        if not path.name.endswith("-selection.png") and (current[0][0] % width or current[0][1] % 40):
             previous = None
             continue
         if current == previous:
@@ -84,8 +84,8 @@ def capture(helper, pid, path, background=False):
     raise RuntimeError(f"Unstable frame: {path}")
 
 
-def run_window(args, env, log, helper, title, dimensions, case, mode, *, background=False):
-    cases = WORKLOADS if case == "redraw" else (case,)
+def run_window(args, env, log, helper, title, dimensions, case, mode, *, background=False, cases=None, width=120):
+    cases = cases or (WORKLOADS if case == "redraw" else (case,))
     with subprocess.Popen(args, env=env, stdout=log, stderr=log) as app:
         try:
             label = nullcontext() if background else subprocess.Popen(
@@ -94,12 +94,12 @@ def run_window(args, env, log, helper, title, dimensions, case, mode, *, backgro
                 try:
                     for name in cases:
                         ready = dimensions.with_suffix("." + name + ".ready")
-                        deadline = time.monotonic() + 25
+                        deadline = time.monotonic() + (120 if case == "dynamic" else 25)
                         while not ready.exists():
                             if app.poll() is not None or (badge and badge.poll() is not None) or time.monotonic() > deadline:
                                 raise RuntimeError(f"Window closed or timed out before {name}, see {log.name}")
                             time.sleep(.05)
-                        capture(helper, app.pid, dimensions.parent / f"{mode}-{name}.png", background)
+                        capture(helper, app.pid, dimensions.parent / f"{mode}-{name}.png", background, width)
                         ready.unlink()
                     if app.wait(timeout=10):
                         raise RuntimeError(log.name)

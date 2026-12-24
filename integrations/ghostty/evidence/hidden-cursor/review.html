@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghostty · Hidden cursor review</title>
+<style>
+body { margin: 4vw auto; max-width: 1100px; width: 92vw; background: #11151b; color: #e4e8ef; font: 16px/1.5 system-ui }
+h1 { letter-spacing: -.04em } h2 { margin-top: 2em } h3 { font-size: 16px; color: #8ce4c7 }
+p { color: #b7c7d3 } section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px }
+a { display: block; overflow: hidden; cursor: zoom-in; background: #212631; border-radius: 4px }
+img { display: block; width: 100%; height: auto }
+.detail { aspect-ratio: 4 / 1 }
+.detail img { width: 416.666667%; transform: translate(-76%, -95%) }
+.rows { aspect-ratio: 800 / 108 }
+.rows img { transform: translateY(-92.5%) }
+@media (max-width: 760px) { section { grid-template-columns: 1fr } }
+</style>
+<h1>Ghostty · Hidden cursor review</h1>
+<p>Compare the final word in the last two rows. Each link opens the original full-size capture.</p>
+<h2>120 columns · Mixed text</h2>
+<section>
+<div><h3>Approved reference</h3><a class="detail" href="../m6-redraw-macos-2x-8pt-v1/shared-mixed.png"><img src="../m6-redraw-macos-2x-8pt-v1/shared-mixed.png" alt="Approved final two rows"></a></div>
+<div><h3>Candidate · Pending review</h3><a class="detail" href="candidate-120-mixed.png"><img src="candidate-120-mixed.png" alt="Candidate final two rows"></a></div>
+</section>
+<h2>80 columns · Reproduction</h2>
+<p>The first column alternates between A and B and returns to B. The Khmer text stays the same. Compare the last three rows.</p>
+<section>
+<div><h3>Mixed · Original initial frame</h3><a class="rows" href="old-mixed-initial.png"><img src="old-mixed-initial.png" alt="Original mixed frame"></a></div>
+<div><h3>Mixed · Original after edits</h3><a class="rows" href="old-mixed-edit.png"><img src="old-mixed-edit.png" alt="Original mixed after edit"></a></div>
+<div><h3>Dense · Original initial frame</h3><a class="rows" href="old-dense-initial.png"><img src="old-dense-initial.png" alt="Original dense frame"></a></div>
+<div><h3>Dense · Original after edits</h3><a class="rows" href="old-dense-edit.png"><img src="old-dense-edit.png" alt="Original dense after edit"></a></div>
+<div><h3>Mixed · Corrected before and after</h3><a class="rows" href="fixed-mixed.png"><img src="fixed-mixed.png" alt="Stable mixed text"></a></div>
+<div><h3>Dense · Corrected before and after</h3><a class="rows" href="fixed-dense.png"><img src="fixed-dense.png" alt="Stable dense text"></a></div>
+</section>
+</html>

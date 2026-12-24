@@ -60,13 +60,22 @@ def check_presentation(app, background):
             raise ValueError("Ghostty build does not match requested presentation mode")
 
 
-def launch(app, mode, case, out, *, phase=False, background=False):
+def launch(app, mode, case, out, *, phase=False, background=False, dynamic=None):
     selection = case == "selection"
     env = dict(os.environ, GHOSTTY_LOG="stderr")
     for key in list(env):
         if key.startswith("KHMER_") or key == "M2E_SELECTION":
             del env[key]
     env["M2E_PHASE"] = "1" if phase else "0"
+    script = Path(__file__).resolve()
+    if dynamic:
+        if not background or case != "dynamic":
+            raise ValueError("dynamic probes require dedicated background builds")
+        script = script.with_name("dynamic.py")
+        width, trials, cases = dynamic
+        env["M6_TRIALS"] = str(trials)
+    else:
+        width, cases = (40 if selection else 120), None
     if mode == "shared":
         env.update(KHMER_POC="1", KHMER_NATURAL="1", KHMER_AUTO_ROWS="1")
     if selection:
@@ -79,13 +88,14 @@ def launch(app, mode, case, out, *, phase=False, background=False):
             "--window-decoration=none", "--window-vsync=false", "--resize-overlay=never",
             "--window-padding-x=0", "--window-padding-y=0", "--window-inherit-font-size=false",
             "--copy-on-select=primary", "--font-size=" + ("18" if selection else "8"),
-            "--window-width=" + ("40" if selection else "120"),
+            "--window-width=" + str(width),
             "--window-height=" + ("9" if selection else "40"),
-            "-e", "/usr/bin/python3", str(Path(__file__).resolve()), "fixture", case, str(dimensions)]
+            "-e", "/usr/bin/python3", str(script), "fixture", case, str(dimensions)]
     with prefix.with_suffix(".log").open("wb") as log:
         helper = (out.parent if case == "redraw" else out) / "window"
         check_presentation(app, background)
-        visual.run_window(args, env, log, helper, title, dimensions, case, mode, background=background)
+        visual.run_window(args, env, log, helper, title, dimensions, case, mode,
+                          background=background, cases=cases, width=width)
     logs = prefix.with_suffix(".log").read_text(errors="replace")
     size = json.loads(dimensions.read_text())
     return logs, size
