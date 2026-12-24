@@ -1,0 +1,34 @@
+[
+  {
+    "page": 0,
+    "size": [
+      1248,
+      1080
+    ],
+    "rgba_sha256": "be4d520b8d8de2d61729c99ef1e9b4b6a98cb330c2a482582e38a8af8748da21"
+  },
+  {
+    "page": 1,
+    "size": [
+      1248,
+      1080
+    ],
+    "rgba_sha256": "6e5237fc33faeb3f8517f5b999cb0387670e7e207636a28544d711d1abd88301"
+  },
+  {
+    "page": 2,
+    "size": [
+      1248,
+      1080
+    ],
+    "rgba_sha256": "4edef848c37962d712c894c641c3cbdc8afbb1b0e51db0676ddf4d4b605e965c"
+  },
+  {
+    "page": 3,
+    "size": [
+      1248,
+      1080
+    ],
+    "rgba_sha256": "1ebc3995c32a2483c0c25a5e3305d3c9f38a9b203623d195bfcdc664be03c501"
+  }
+]

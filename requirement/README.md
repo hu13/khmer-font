@@ -4,7 +4,7 @@
 
 Start with [Phase 0](build-plan.md#0-evaluate-existing-engines). **Option C** keeps the Go engine independent and uses KTE for comparison. Revisit [Option B](build-plan.md#option-b-after-a-rust-decision) only if the benchmark review leads to a Rust switch.
 
-The first integration milestone is a [running Ghostty proof of concept](build-plan.md#2-first-end-to-end-proof-of-concept-in-ghostty) that displays stacked Khmer correctly while preserving the terminal's original Unicode, cursor positions and selection. Warp follows after Ghostty consumes real Go results through the Zig adapter and C ABI.
+The first integration milestone is a [running Ghostty proof of concept](build-plan.md#2-first-end-to-end-proof-of-concept-in-ghostty) that displays stacked Khmer correctly while preserving the terminal's original Unicode, cursor positions and selection. The [Warp milestone](build-plan.md#4-verify-warp-as-the-second-host) is paused while Ghostty correctness and performance are verified.
 
 | Document | What it covers |
 | --- | --- |

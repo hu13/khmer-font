@@ -97,6 +97,70 @@ pub const Run = struct {
     }
 };
 
+/// One mapping per shaper. Go segmentation depends only on scalars and
+/// relative source columns (including end), never on font or raster state.
+/// Store no pointers into the terminal, and leave Ghostty's shape cache intact.
+pub const MappingCache = struct {
+    count: usize = 0,
+    groups: usize = 0,
+    points: [Run.limit]u21 = undefined,
+    source: [Run.limit + 1]u32 = undefined,
+    mapped: [Run.limit]u32 = undefined,
+
+    fn matches(self: *const MappingCache, run: *const Run, first: u32) bool {
+        const n = run.count;
+        if (n != self.count or !std.mem.eql(u21, self.points[0..n], run.points[0..n])) return false;
+        for (run.columns[0 .. n + 1], self.source[0 .. n + 1]) |col, relative| {
+            if (col < first or col - first != relative) return false;
+        }
+        return true;
+    }
+
+    pub fn map(self: *MappingCache, run: *Run, end: u32) !usize {
+        const n = run.count;
+        if (n == 0) return 0;
+        const first = run.columns[0];
+        run.columns[n] = end;
+        if (self.matches(run, first)) {
+            for (run.columns[0..n], self.mapped[0..n]) |*col, relative| col.* = first + relative;
+            return self.groups;
+        }
+
+        // Run.map rewrites columns. Stage the key until Go validates it.
+        var source: [Run.limit + 1]u32 = undefined;
+        @memcpy(source[0 .. n + 1], run.columns[0 .. n + 1]);
+        const groups = try run.map(end);
+        @memcpy(self.points[0..n], run.points[0..n]);
+        for (self.source[0 .. n + 1], source[0 .. n + 1]) |*dest, col| dest.* = col - first;
+        for (self.mapped[0..n], run.columns[0..n]) |*dest, col| dest.* = col - first;
+        self.count = n;
+        self.groups = groups;
+        return groups;
+    }
+};
+
+test "mapping reuses translated runs and invalidates text, offsets and end" {
+    const t = std.testing;
+    var cache: MappingCache = .{};
+    var run: Run = .{};
+    for ([_]u21{ 'ក', '្', 'រ' }, [_]u32{ 0, 0, 1 }) |cp, col| try t.expect(run.append(cp, col));
+    try t.expectEqual(1, try cache.map(&run, 2));
+    run.columns[0..4].* = .{ 10, 10, 11, 12 };
+    try t.expect(cache.matches(&run, 10));
+    try t.expectEqual(1, try cache.map(&run, 12));
+    try t.expectEqualSlices(u32, &.{ 10, 10, 10, 12 }, run.columns[0..4]);
+    try t.expect(!cache.matches(&run, 10));
+    run.columns[2] = 11;
+    run.columns[3] = 10;
+    try t.expect(!cache.matches(&run, 10));
+    try t.expectError(error.InvalidOffsets, cache.map(&run, 10));
+    run.columns[3] = 12;
+    try t.expect(cache.matches(&run, 10));
+    run.points[1] = 'ខ';
+    try t.expectEqual(3, try cache.map(&run, 12));
+    try t.expectEqualSlices(u32, &.{ 10, 10, 11, 12 }, run.columns[0..4]);
+}
+
 test "shaper anchors subscripts without moving the next glyph" {
     var run: Run = .{};
     for ([_]u21{ 'A', 'ក', '្', 'រ', 'B' }, [_]u32{ 0, 1, 1, 2, 3 }) |cp, x| {
@@ -182,7 +246,7 @@ pub const PhrasePen = struct {
     }
 };
 
-pub const Padding = enum(u8) { none, before, after };
+pub const Padding = enum(u8) { none, before, after, contained };
 
 /// Cursor columns and selection endpoints are inclusive. The shaping run
 /// uses a half-open interval. Only exclude the cells actually in use.
@@ -221,17 +285,21 @@ pub fn phraseOrigin(positions: anytype, advances: anytype, indices: anytype, poi
         separators += @intFromBool(space);
         const x = pen.step(p.x, a.width, space, cell);
         const width = if (space) cell else a.width;
-        if (!(x >= 0 and a.width >= 0 and x + width <= room + limit)) return null;
+        if (!(x >= 0 and a.width >= 0 and x + width <= 32767)) return null;
         excess = @max(excess, x + width - room);
     }
     if (excess == 0) return 0;
     // Keep numeric fields aligned to their grid columns (sample 34).
     if (points[0].codepoint >= 0x17e0 and points[0].codepoint <= 0x17e9) return null;
     if (points[points.len - 1].codepoint == ' ') return null;
-    if (padding == .none or separators > 1 or @ceil(excess) > limit) return null;
+    if (padding == .none or separators > 1 or (padding != .contained and @ceil(excess) > limit)) return null;
     // Moving an isolated cluster cannot improve internal spacing. Compare
     // mapped columns, since several glyphs can share the same base.
     if (separators == 0 and points[0].cluster == points[points.len - 1].cluster) return null;
+    if (padding == .contained) {
+        if (separators != 0 or (room - 1) * 255 < (room + excess) * 230) return null;
+        return 0;
+    }
     // A trailing blank at the end of the line lets the word keep its
     // true origin. Never use a following printable cell.
     return if (padding == .after) 0 else -@ceil(excess);
@@ -295,4 +363,57 @@ test "sample 34 numeric fields do not borrow adjacent whitespace" {
     const points = [_]struct { codepoint: u32, cluster: u32 }{ .{ .codepoint = '១', .cluster = 0 }, .{ .codepoint = '២', .cluster = 1 }, .{ .codepoint = '៣', .cluster = 2 } };
     const indices = [_]usize{ 0, 1, 2 };
     try std.testing.expect(phraseOrigin(&positions, &advances, &indices, &points, 22, 3, .before) == null);
+}
+
+pub const max_glyphs = 512;
+
+/// M2e candidate. Convert one bounded CoreText run on a shape-cache miss.
+/// The caller supplies scalar indices (Khmer and spaces are all BMP).
+pub noinline fn placeInto(positions: anytype, advances: anytype, indices: anytype, points: anytype, cell: f64, columns: u16, side: Padding, automatic: bool, out: []f64) bool {
+    if (positions.len == 0 or positions.len != advances.len or positions.len != indices.len or positions.len > max_glyphs or positions.len > out.len or points.len > Run.limit) return false;
+    var scalars: [Run.limit]c.khmer_scalar_t = undefined;
+    var glyphs: [max_glyphs]c.khmer_glyph_t = undefined;
+    for (points, 0..) |p, i| scalars[i] = .{ .codepoint = p.codepoint, .cluster = p.cluster };
+    for (positions, advances, indices, 0..) |p, a, idx, i| {
+        if (idx < 0 or idx >= points.len) return false;
+        glyphs[i] = .{ .x = p.x, .advance = a.width, .source = @intCast(idx) };
+    }
+    var n: usize = 0;
+    const rc = c.khmer_place_v1(&scalars, points.len, &glyphs, positions.len, cell, columns, @intFromEnum(side), @intFromBool(automatic), out.ptr, out.len, &n);
+    return rc == c.KHMER_OK and n == positions.len;
+}
+
+pub fn sharedRows(height: u32, baseline: u32, ascent: f64, descent: f64, em: f64) ?c.khmer_padding_t {
+    var result: c.khmer_padding_t = undefined;
+    if (c.khmer_row_metrics_v1(height, baseline, ascent, descent, em, &result) != c.KHMER_OK) return null;
+    return result;
+}
+
+// A raster-aware host may request bounded fitting instead of borrowing
+// more than the allowed blank. Go still validates every glyph in the run.
+pub fn rasterPadding(positions: anytype, advances: anytype, cell: f64, columns: u16, side: Padding) Padding {
+    if ((side != .before and side != .after) or positions.len == 0 or positions.len != advances.len) return side;
+    const limit = cell * @as(f64, @floatFromInt(columns)) + @floor(cell * 0.75);
+    for (positions, advances) |pos, advance| {
+        if (pos.x + advance.width > limit) return .contained;
+    }
+    return side;
+}
+
+test "raster-aware padding keeps the shift limit and respects blocked runs" {
+    const pos = [_]struct { x: f64 }{.{ .x = 200 }};
+    var adv = [_]struct { width: f64 }{.{ .width = 208 }};
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .before) == .before);
+    adv[0].width = 209;
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .before) == .contained);
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .after) == .contained);
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .none) == .none);
+}
+
+test "a trailing zero-advance mark cannot hide a wider base" {
+    const pos = [_]struct { x: f64 }{ .{ .x = 0 }, .{ .x = 200 }, .{ .x = 395 } };
+    const adv = [_]struct { width: f64 }{ .{ .width = 200 }, .{ .width = 210 }, .{ .width = 0 } };
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .before) == .contained);
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .after) == .contained);
+    try std.testing.expect(rasterPadding(&pos, &adv, 38, 10, .none) == .none);
 }

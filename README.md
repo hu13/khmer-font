@@ -151,6 +151,9 @@ Run `make help` for the full list. The root [Makefile](Makefile) includes [build
 | Target | Result |
 | --- | --- |
 | `make all` | CLI, native archive and headers under `bin/`. The archive requires cgo and a C compiler. |
+| `make test-headless` | Run verify and Python harness tests with Pillow without opening windows. |
+| `make ghostty-background` | Check 12 redraw captures behind the macOS desktop using [dedicated test apps](integrations/ghostty/poc.md#testing-without-taking-focus). |
+| `make ghostty-dynamic` | Measure [background scrolling, edits and unchanged frames](integrations/ghostty/poc.md#background-allocation-and-cache-diagnostics) at 80 and 160 columns. |
 | `make verify` | Go checks, cgo-free engine tests, race detection and C and Zig smoke tests. Use Zig 0.16 for the standalone binding. |
 | `make bench` and `make fuzz FUZZTIME=30s` | Engine timings, allocation counts and a bounded layout fuzz run. |
 | `make corpus KTE_CORPUS=/path/to/khmer_corpus.json` | Compare the engine with the [pinned reference](benchmarks/results/phase-0.md). |
@@ -159,7 +162,7 @@ Run `make help` for the full list. The root [Makefile](Makefile) includes [build
 | `make artifacts` | Build the PDF and package the existing offline HTML demos and slide sources in `bin/khmer-rendering.zip`. |
 | `make clean` | Remove compiled binaries, headers, PDF and ZIP. Keep captures and experiment evidence. |
 
-For the [macOS Ghostty experiment](integrations/ghostty/poc.md#reproduce), set `HOST` to a disposable worktree and `GHOSTTY_ZIG` to the absolute Zig 0.17.1 executable path. Run `make ghostty-prepare` only on the clean candidate. Run `make ghostty-build` separately in each configuration. Pass the full executable paths as `BASE_APP` and `PATCHED_APP` for `make ghostty-smoke` and `make ghostty-capture`.
+For the [macOS Ghostty experiment](integrations/ghostty/poc.md#reproduce), set `HOST` to a disposable worktree and `GHOSTTY_ZIG` to the absolute Zig 0.17.1 executable path. Run `make ghostty-prepare` only on the clean candidate. Run `make ghostty-build` separately in each configuration. Pass the full executable paths as `BASE_APP` and `PATCHED_APP` for `make ghostty-smoke` and `make ghostty-capture`. Live comparisons and benchmarks default to stock Ghostty and the shared engine. Set `KHMER_FULL_MATRIX=1` for the additional diagnostic controls.
 
 The capture target requires `KTE_CORPUS` and a new `CAPTURES` directory. Run the [width probe](integrations/ghostty/poc.md#shaping-and-width-controls) into `REFERENCE` before `make compare`. Override `STYLES`, `CAPTURES` and `REFERENCE` to reuse other result directories. The packaging target uses only `STYLES/styles.html` and `REFERENCE/four-way.html` from those directories.
 

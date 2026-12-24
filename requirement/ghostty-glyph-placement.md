@@ -119,3 +119,57 @@ The two-word condition in c8672d3 missed [sample 6](../integrations/ghostty/poc.
 The [cursor and style experiments](../integrations/ghostty/poc.md#cursor-movement-and-available-space) supersede the row-wide exclusion and half-cell limit described above. Keep the old sample 1, 6 and 14 screenshots as regression controls. Require distant cursor movement to preserve pixels, with unit tests for inclusive selection boundaries. Include column zero, single-space, colored and occupied-neighbour cases. Separate horizontal checks at each requested size and style from evidence of actual style selection [#24](https://github.com/hu13/khmer-font/issues/24).
 
 M2d remains open. Verify actual ink and hit targets in [#25](https://github.com/hu13/khmer-font/issues/25), intersecting cursor and selection movement in [#19](https://github.com/hu13/khmer-font/issues/19), and constrained grid behavior in [#17](https://github.com/hu13/khmer-font/issues/17). Report the distinct overflow benchmark paths separately from [live performance](https://github.com/hu13/khmer-font/issues/12).
+
+## Occupied boundary evidence at 80dc6d7
+
+The [M2e comparison](../benchmarks/results/m2e.md) supersedes the earlier inference from a missing blank column. At 18 pt, the separate sample 6 and regular bar masks shared five pixels, and the paired rendering changed the bar region in both builds. Require `make ghostty-ink` alongside the spacing checks. The initial diagnostic recorded failures without rejecting the capture. The regression below now enforces the result. A positive result requires unchanged neighbour pixels and verified boundary hits under [#25](https://github.com/hu13/khmer-font/issues/25). Full-word selection and private copy passed in three builds, including a mixed-text resize. Partial drags and intersecting cursor motion remain under [#19](https://github.com/hu13/khmer-font/issues/19).
+
+## Sample 6 right edge at 3707caa
+
+The [occupied-cell regression](../benchmarks/results/occupied.md) supersedes the 18 pt bar failure for the tested word. Run `make ghostty-ink` at 18, 24 and 32 pt. Reject a changed bar, shared foreground pixels, a mismatched composite or a missing or distorted inner gap. A previous attempt fit grid-aligned glyphs and cleared the bar while merging the first two letters. The current path keeps native pen positions through the bounded whole-run adjustment. Confirm the original four corpus pages independently.
+
+The scope is an undecorated word before an occupied cell in the pinned macOS Metal build. Keep [#25](https://github.com/hu13/khmer-font/issues/25) open for other glyph bearings, decorated text, fallback faces, scale changes and unsupported runs. Keep [#19](https://github.com/hu13/khmer-font/issues/19) open for visual stability during intersecting drags and cursor movement.
+
+### Protect both edges after rasterization
+
+At [c08d117](../benchmarks/results/guard.md), advance eligibility alone proved insufficient. A 132 px allocation can admit 141.03125 px of advances yet encounter a 146 px bitmap span. A negative left bearing can also cross the boundary while the right edge fits. Check both raster edges after shaping. Preserve spacing with translation or uniform scaling whenever possible. Check the fallback separately for visible cropping and overlap. Recoverable Go panics in placement and source queries must return KHMER_INTERNAL and clear the required count. The caller discards any output on internal failure.
+
+Compare whole adjacent cells against a separate control, using the terminal's cursor reports and zero window padding. Keep samples 24 and 25 in the output even though the preceding bar can become the base. Test each again with ក supplied. [#25](https://github.com/hu13/khmer-font/issues/25) covers standalone marks, fallback fidelity and the remaining hit tests.
+
+## Hidden cursor regression
+
+The earlier distant-cursor checks left a gap. At `2aa98be` the shared
+renderer used a hidden cursor's viewport column when splitting runs and
+reserving padding. On the pinned 2× Mac at 8 pt, editing a single ASCII
+cell on row 40 changed unrelated Khmer ink. The [dynamic fixture](../benchmarks/results/dynamic.md)
+uses DECTCEM to hide the cursor, alternates A and B in column 1, then
+compares the result with identical text initially written in full. At
+80 columns, the mixed row differed in x = 690–752 and the dense row in
+x = 26–749, both at y = 1413–1429 (inclusive device pixels).
+
+| 80 columns | Initial | After edits | Corrected, both states |
+|---|---|---|---|
+| Mixed | [Initial](../integrations/ghostty/evidence/hidden-cursor/old-mixed-initial.png) | [Edited](../integrations/ghostty/evidence/hidden-cursor/old-mixed-edit.png) | [Stable](../integrations/ghostty/evidence/hidden-cursor/fixed-mixed.png) |
+| Dense | [Initial](../integrations/ghostty/evidence/hidden-cursor/old-dense-initial.png) | [Edited](../integrations/ghostty/evidence/hidden-cursor/old-dense-edit.png) | [Stable](../integrations/ghostty/evidence/hidden-cursor/fixed-dense.png) |
+
+Require hidden cursor movement to leave Khmer placement unchanged with
+identical cells. The shared patch omits cursor boundaries on Khmer rows
+only while the terminal cursor mode is hidden. Blink phase and window
+focus do not control this decision. Visible cursor and selection behavior,
+including hide/show transitions, still need the interaction checks in
+[#19](https://github.com/hu13/khmer-font/issues/19).
+
+The 120-column background check against the approved images matched 11
+of 12 captures. In the [comparison](../integrations/ghostty/evidence/hidden-cursor/review.html),
+only shared mixed changed, within x = 960–1022 and y = 1413–1429.
+Previously 39 of the 40 identical input rows matched row 1. Now all 40
+match. Preserve the original approval for version 1. The candidate needs
+review before promotion.
+
+### Plain Khmer numerals at 15 pt
+
+The [digit captures](../benchmarks/results/digits.md) revise the earlier assumption that keeping a fallback inside the occupied span was sufficient. At 2× in Khmer MN, cropping the bitmap removes the right stem of ៣ in `២ + ៣ = ៥`. Fitting only the entire number also lets adjacent digits touch. For a natural run consisting entirely of unmarked Khmer digits, keep each supported grayscale bitmap intact and fit it horizontally within its own cell. Leave one device pixel free on the right in multi-digit runs. Keep existing cluster handling for other text. This exception allows stronger horizontal compression than the normal word limit. Verify the three stems, separation and adjacent bar pixels with [digits.py](../integrations/ghostty/digits.py). Other scales, faces and interaction coverage remain under [#25](https://github.com/hu13/khmer-font/issues/25).
+
+### Unseparated Khmer text on the playground scroll page
+
+The [row 007 comparison](../benchmarks/results/dense-spacing.md) revises the assumption that exceeding the blank allowance always requires the host's grid fallback. The fallback split repeated សក្តានុពល internally and joined adjacent glyphs. A bounded uniform transform can preserve all twelve repetitions. Verify 60 groups of visible ink on this 15 pt fixture and unchanged pixels in row 008 and the other controls. Keep the [new dense 8 pt candidate](../integrations/ghostty/evidence/dense-spacing/dense-8pt.png) separate from the approved M6 set until reviewed. The prior mixed-text difference remains. Continue to check other scales and edge cases under [#25](https://github.com/hu13/khmer-font/issues/25) and dynamic performance under [#12](https://github.com/hu13/khmer-font/issues/12).

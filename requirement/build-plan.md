@@ -11,8 +11,9 @@ Each phase ends with a verifiable result. Check a milestone only when the phase 
 - [x] [M0 · External reference](#0-evaluate-existing-engines) — [Pinned KTE comparison, discrepancies and measurement gaps](../benchmarks/results/phase-0.md)
 - [ ] [M1 · Reproducible baseline](#1-establish-a-reference) — Go test log, fixtures that detect deliberate failures and unmodified Ghostty captures
 - [ ] [M2 · Live Ghostty POC](#2-first-end-to-end-proof-of-concept-in-ghostty) — All four live checks and a [verified glyph placement correction](ghostty-glyph-placement.md)
+- [ ] [M2e · Shared placement engine](#m2e-shared-placement-engine) — Go, C and Zig parity, unchanged live captures and native call measurements
 - [ ] [M3 · Hardened engine](#3-harden-the-go-core-and-ghostty-integration) — Ghostty R1–R7, ABI error tests, race and fuzz results, CLI regression run
-- [ ] [M4 · Warp parity](#4-verify-warp-as-the-second-host) — Warp R1–R7 with both ligature modes and matching cross-language fixtures
+- [ ] [M4 · Warp parity (paused)](#4-verify-warp-as-the-second-host) — Warp R1–R7 with both ligature modes and matching cross-language fixtures
 - [ ] [M5 · Installation](#5-package-and-test-both-integrations) — I1–I7 matrix for each host and target, including offline rebuilds
 - [ ] [M6 · Engine decision](#6-decide-whether-to-keep-go) — Repeatable benchmark results and a decision for each proposed release target
 - [ ] [M7 · Release readiness](#7-decide-whether-to-enable-by-default) — Clean-install, live rendering, rollback and release-candidate verification records
@@ -107,10 +108,32 @@ printf '%s\n' 'Aក្រB' 'សួស្តី ពិភពលោក' 'ASCII on
 
 **Exit when** `integrations/ghostty/poc.md` records both revisions, toolchains, exact build and launch commands, switch settings, a reproducible patch or commit, fixture traces and paired screenshots. Record which checks passed. Keep this milestone open until the live app passes all four checks and the M2d regression demonstrates a visible correction. Complete it before starting Warp or SDK packaging.
 
+## M2e. Shared placement engine
+
+[Issue #26](https://github.com/hu13/khmer-font/issues/26) tracks the extraction. The production candidate stays on the Zig reference while M2d is open. Start shared fixtures, the Go implementation and isolated native cost measurements in parallel. Reconcile any new M2d behavior before switching the host. Keep M2d and M2e independently verifiable.
+
+- [x] **M2e.1 — Reference parity.** [Verified at 9579c9b](../benchmarks/results/placement-go.md). Pin the rules at 166392b. Replay samples 1, 6, 14 and 34, selection endpoints, cursor boundaries, table limits and row metrics in Go and the existing Zig implementation. Check source anchors separately from visual placement. Benchmark reused buffers and assert zero allocations.
+- [x] **M2e.2 — Native boundary.** [Prototype verified at 80dc6d7](../benchmarks/results/m2e.md). Prototype a batched call per eligible shaped run on a cache miss and one metrics call per grid. Include buffer preparation and the Go transition in native timings. Verify header compatibility, count and error semantics, untouched output on fallback, and parity across Go, C and Zig. Keep the names and layouts provisional until measurements pass [#12](https://github.com/hu13/khmer-font/issues/12).
+- [ ] **M2e.3 — Geometry.** Preserve the original byte and column ranges alongside glyph origins and source scalar indices. Verify cell-to-glyph and glyph-to-cell queries with reordered glyphs, combining marks and shared columns. Validate real clicks, selection and copy under [#19](https://github.com/hu13/khmer-font/issues/19) and [#25](https://github.com/hu13/khmer-font/issues/25). Do not infer painted bounds from advances.
+- [ ] **M2e.4 — Ghostty cutover.** After M2d passes, compare a clean build against the pinned Zig implementation, stock and disabled controls. Repeat ghostty-smoke, ghostty-rows, ghostty-interaction and ghostty-horizontal. Require identical decoded pixels for the four corpus pages and unchanged cursor and copy results. Keep disabled and ASCII paths free of new calls and allocations. Record warm and cold calls, frame p95 and rollback instructions before removing duplicate Zig policy.
+
+**Candidate status at 3707caa.** The [initial native comparison](../benchmarks/results/m2e.md) exposed a changed bar beside sample 6 in both implementations. The [occupied-edge correction](../benchmarks/results/occupied.md) passed all 12 size and bar-style cases, including the four interior gaps. It preserves the previous four corpus pages and stock-disabled parity. The last letter, bar, both cells and reverse drag all copied correctly after resizing. Keep these cases in the M2d acceptance run. M2e.3 remains open for visual stability during intersecting drags, styled backgrounds and fallback-face boundaries under [#19](https://github.com/hu13/khmer-font/issues/19) and [#25](https://github.com/hu13/khmer-font/issues/25). Keep M2e.4 opt-in pending M2d and matched performance review.
+
+**Review follow-up at c08d117.** [Two-sided checks and five redraw trials](../benchmarks/results/guard.md) supersede the earlier one-sided and single-run evidence. Keep the shared path opt-in. Resolve standalone vowels and fallback fidelity under [#25](https://github.com/hu13/khmer-font/issues/25), verify legacy captures under [#23](https://github.com/hu13/khmer-font/issues/23) and isolate the repeated Khmer redraw overhead under [#12](https://github.com/hu13/khmer-font/issues/12). M2e.3 still needs real interaction coverage.
+
+**Mapping reuse at cbe0595.** The [ten-trial comparison](../benchmarks/results/mapping.md) revises the earlier warm-call finding. Repeated translated runs now reuse Go mappings. The cleared 120 × 40 fixture issued no warm calls. The stock-relative ASCII difference still needs investigation under [#12](https://github.com/hu13/khmer-font/issues/12). Keep M2e.4 opt-in pending visual approval and the remaining M6 checks.
+
+**Plain row investigation.** The [row dispatch retest](../benchmarks/results/row-dispatch.md) separated ASCII and disabled rows from the Khmer shaping and painting branches. Ten fresh paired trials remained inside the 2 ms redraw target. ASCII still crossed the 5% threshold against stock in both modes. Zero native run calls do not establish stock parity. Keep [#12](https://github.com/hu13/khmer-font/issues/12) and the visual approval gate open.
+
+**ASCII phase investigation at 5d042ed.** The [ten-trial split](../benchmarks/results/ascii-phases.md) measured +4.28% paired total p95 against stock in the shared build. The earlier threshold crossing varied across sessions. Update time rose 6.81%, while isolated archive and Metal controls stayed within the total p95 target. Profile row scanning, shaping and cell rebuilding under [#12](https://github.com/hu13/khmer-font/issues/12) before reconsidering defaults.
+
+**Exit when** both M2d and M2e pass. Then harden the shared placement ABI in M3. The Warp adapter is paused by project decision. A Rust core decision in M6 must retain the same host contract and fixtures.
+
 ## 3. Harden the Go core and Ghostty integration
 
 Follow the [Go core build architecture](go-core-build-architecture.md) for package boundaries, buffer ownership and native build checks.
 
+- [ ] Harden shared placement, grid metrics and logical source queries from M2e as engine policy. Recheck native costs before freezing the provisional header.
 - [ ] Complete the [Go contract](architecture.md#proposed-go-contract) in `engine/`. Share segmentation rules with the CLI while keeping the generated font table, screen model and PTY out of the archive.
 - [ ] Repeat the phase 0 segmentation comparison with the extracted Go engine and record any changes from the legacy implementation.
 - [ ] Run shared fixtures and fuzz invalid UTF-8, offset arrays, buffer lengths and long combining sequences. Verify concurrent calls with `go test -race ./engine`.
@@ -129,7 +152,10 @@ go test ./engine -run '^$' -bench . -benchmem -count 10
 
 ## 4. Verify Warp as the second host
 
+**Paused by project direction on 2026-12-23.** Prioritize the Ghostty Go integration and its M6 comparison. This supersedes the plan to start Warp immediately after M2e. Continue Ghostty packaging and measurement independently. Resume Warp only on explicit request and retain its separate acceptance criteria.
+
 - [ ] Reproduce the [Warp baseline](https://github.com/hu13/warp/commit/f0c8b7f723b799b1939508d8784fbb32243638e4) before patching. Check [Warp licensing](https://github.com/hu13/warp/blob/f0c8b7f723b799b1939508d8784fbb32243638e4/README.md#licensing) and file notices before redistributing changes. The README distinguishes the MIT UI framework from the AGPLv3 application. Keep host patches separate from the engine and document applicable distribution terms. If patch publication is unresolved, share only original reproduction instructions and revision references.
+- [ ] Reuse the M2e placement and row calls with original scalar indices and host grid columns. Replay both forward and reverse geometry fixtures before connecting the painter.
 - [ ] Trace `app/src/terminal/grid_renderer.rs` through `AttributedStringBuilder`, its character-to-cell map and `layout_line`. Confirm which units the host uses before converting indices.
 - [ ] Connect the Rust wrapper to the tested archive and replay the Ghostty fixtures in Warp behind a disabled-by-default switch. Check whether fallback font selection, cursor styling or per-cell rendering breaks the group.
 - [ ] Test both `render_grid_with_ligatures` and `render_grid_without_ligatures`. Preserve secret redaction and the original ASCII path.
@@ -168,6 +194,16 @@ Measure three layers on the same hardware and pinned release builds. Benchmark p
 | Full 40-row redraw | Increase in p95 frame time below 2 ms versus the same host with the feature off. Measure frames directly. |
 | Integration | Require I1–I7 for each supported combination. Record any extra consumer steps, runtime objections or source-build restrictions even when timings pass. |
 | Distribution | Aim for less than 2 MiB added to the stripped host binary. Record startup time, resident memory, supported targets and maintainer constraints. Treat size as a review trigger. |
+
+Require [visual acceptance](../integrations/ghostty/poc.md#visual-acceptance-of-performance-runs) before using live Ghostty timings. Routine runs compare labeled stock and shared windows. Inspect the 18 pt selection and each 8 pt workload at native size. Require a separate reviewed reference per mode and workload. Unapproved or changed captures block acceptance. The initial 8 pt captures showed shorter workloads inheriting trailing text. Clear each workload before measuring and verify the right margin. Recheck the disabled control with `KHMER_FULL_MATRIX=1` for the release decision under [#12](https://github.com/hu13/khmer-font/issues/12).
+**Visual approval, 2026-12-23.** The project owner approved the [8 pt redraw comparison](../integrations/ghostty/evidence/m6-redraw-macos-2x-8pt-v1/) at `5d042ed`. This resolves the missing redraw references above. All ten trials matched for every mode and workload. Use those 12 PNGs for the 120 × 40 redraw suite on the pinned 2× Mac. The 18 pt selection suite and fresh foreground performance run remain separate gates.
+
+**Reopened mixed redraw review.** The [dynamic measurements](../benchmarks/results/dynamic.md) at `2aa98be` exposed [hidden cursor movement](ghostty-glyph-placement.md#hidden-cursor-regression) changing Khmer ink after an ASCII edit. With the fix, all 54 background comparisons at 80 and 160 columns passed. ASCII allocations through the instrumented Zig allocator matched stock and disabled, with no extra warm calls. Background ASCII scroll p95 still warrants investigation under [#12](https://github.com/hu13/khmer-font/issues/12). Of the 12 approved redraws, only shared mixed changed. Preserve version 1 until [the candidate](../integrations/ghostty/evidence/hidden-cursor/review.html) is reviewed under [#19](https://github.com/hu13/khmer-font/issues/19). All release gates remain in force.
+
+**Interleaved scrolling at 70d88fc.** The [balanced background trials](../benchmarks/results/scroll.md) revise the estimated size of the ASCII slowdown. Shared total p95 exceeded stock by 12.2% at 80 columns and 4.0% at 160 at default heights. At equal heights the increases were 14.0% and 12.0%. Matching the drawing area left the update cost elevated. Keep the 5% investigation threshold and the opt-in default under [#12](https://github.com/hu13/khmer-font/issues/12). Measure the CPU work inside updateFrame before attributing the difference to the Go runtime or drawing.
+
+Use [window-free checks and background redraws](../integrations/ghostty/poc.md#testing-without-taking-focus) during development. The pinned macOS host reproduced all 12 foreground redraw digests behind the desktop. A later focus guard failure at `3876be4` showed the original background build could become active. Use the version 2 fixture with background-only launch and config reload protection. It matched all 12 approved images on the same host. This removes the need to activate windows for routine redraw checks. The occlusion override changes scheduling, so retain foreground timing and focus tests for [#12](https://github.com/hu13/khmer-font/issues/12).
+
 
 Record the host and engine commits, OS, CPU, compiler flags, font, fixtures, raw samples, median, p95 and allocation counts in `benchmarks/results/`. For each host record **keep Go**, **optimize and retest**, **compare Rust**, or **insufficient evidence**, with the reason.
 

@@ -2,6 +2,14 @@
 
 **Partial POC, 2026-12-23.** A running Ghostty called the Go archive through Zig and used the returned cluster origins in the native shaper. [Baseline](evidence/baseline.png) and [enabled](evidence/enabled.png) were byte-identical. The sample proves connectivity and preserves cursor positions. It does not demonstrate a visual fix.
 
+## Current test defaults
+
+Routine comparisons launch stock Ghostty and the shared engine only. Use a clean candidate prepared with the default `make ghostty-prepare` and point `PATCHED_APP` at that build. Existing reference binaries need rebuilding to use shared placement. These defaults apply to the test harness. Launching the app normally still leaves the experiment off.
+
+Smoke tests, corpus comparisons and both benchmark commands skip the other modes. Dedicated repeated visual checks still run only the requested build. Automatic rows are on for the shared comparison unless an explicit extra height is requested. Stock and shared screenshots can therefore differ in height.
+
+Set `KHMER_FULL_MATRIX=1` on a diagnostic command to reproduce the previous controls, including disabled benchmarks. Use `KHMER_SHARED=0` during preparation only when building a separate Zig reference. Release qualification still requires those comparisons. The four-mode results below describe earlier experiments.
+
 ## Evidence
 
 | Check | Result |
@@ -52,7 +60,7 @@ exe=macos/build/ReleaseLocal/Ghostty.app/Contents/MacOS/ghostty
 integrations/ghostty/smoke.sh "$root/baseline/$exe" "$root/patched/$exe" "$root/results"
 ```
 
-The test opens four short-lived fixture windows sequentially. Increase `FIXTURE_SECONDS` for manual checks. It starts a clean zsh and a fixed [cursor probe](fixture.py), without the PTY wrapper. The probe consumes terminal cursor reports, so avoid typing until the last line appears. Compare each selection against its original UTF-8 bytes. Capture the same viewport before and after resizing.
+The default smoke test opens two short-lived fixture windows sequentially. Increase `FIXTURE_SECONDS` for manual checks. It starts a clean zsh and a fixed [cursor probe](fixture.py), without the PTY wrapper. The probe consumes terminal cursor reports, so avoid typing until the last line appears. Compare each selection against its original UTF-8 bytes. Capture the same viewport before and after resizing.
 
 `KHMER_POC=1` enables the hook. `KHMER_POC_TRACE=1` traces only the exact three-scalar test group. With tracing enabled, `KHMER_POC_FAIL=1` supplies deliberately invalid offsets for that fixture and restores the original columns before drawing. Leave all three unset outside the test. The [patch](renderer.patch) is for this pinned native macOS experiment only.
 
@@ -70,7 +78,7 @@ python3 integrations/ghostty/corpus.py "$root/baseline/$exe" "$root/patched/$exe
 open "$root/corpus-results/comparison.html"
 ```
 
-The runner verifies the input checksum, captures only its own test windows and compares stable PNGs for stock, disabled, mapping-only and fitted rendering. It writes all captures locally. Click the enlarged image to alternate originals. Compare rows 03–04 and 14 at default spacing. Assess typographic quality separately from image differences.
+The runner verifies the input checksum, saves stable PNGs of its own test windows for stock and shared rendering. Use `KHMER_FULL_MATRIX=1` for the historical four-mode fitting experiment. It writes all captures locally. Click the enlarged image to alternate originals. Compare rows 03–04 and 14 at default spacing. Assess typographic quality separately from image differences.
 
 ### Local results on macOS arm64
 
@@ -120,7 +128,7 @@ make ghostty-natural CAPTURES=bin/live/default
 make ghostty-natural CAPTURES=bin/live/taller EXTRA_HEIGHT=59
 ```
 
-The harness sets KHMER_POC=1 and KHMER_NATURAL=1 together only for the candidate. Flags are read once at startup. Restart the test process to change modes. Each 56 × 14 window uses 18 pt and the same height setting across stock, disabled, mapping and candidate builds. The harness checks for a positive Core Text trace on ក្រ and compares disabled PNGs with stock.
+The harness sets KHMER_POC=1 and KHMER_NATURAL=1 together only for the candidate. Flags are read once at startup. Restart the test process to change modes. In the full diagnostic matrix each 56 × 14 window uses 18 pt and the same height setting across stock, disabled, mapping and candidate builds. The harness checks for a positive Core Text trace on ក្រ and compares disabled PNGs with stock.
 
 For a mapped, all-Khmer, single left-to-right Core Text run, the shaper checks every pen position and advance against the allocated width on a cache miss. It preserves native positions relative to the grid when they fit. Otherwise it retains the existing anchor calculation. Natural mode bypasses Metal fitting. It leaves application-visible columns and source bytes alone. The pen check cannot exclude ink overhang or prove that an internal selection aligns with the painted glyphs.
 
@@ -231,3 +239,267 @@ The interaction fixture includes two leading spaces, column zero, a single leadi
 These measurements cover two launches per size before the digit alignment guard. They check spacing and repeatability. The [interaction issue](https://github.com/hu13/khmer-font/issues/19) stays open for live drag selection, movement through the word itself and precise copy. Selection interval tests cover the eligibility rule only.
 
 The [old cursor frame](evidence/cursor-before.png) and [new cursor fixture](evidence/cursor-18.png) show the distant-cursor and column-zero cases. In the final build moving only the hidden cursor to column 35 and back preserved every pixel. The occupied vertical bar control retained the old fallback pixels. All four 18 pt regular corpus pages also matched 8c3b33a after excluding digit-led overflow from the new three-quarter-cell rule. This preserves the old appearance of sample 34.
+
+## Reproduce shared placement
+
+[Measurements, acceptance gaps and raw samples](../../benchmarks/results/m2e.md). Use three separate pinned worktrees as in the build instructions above. Set `BASE_APP` to the stock executable, `REF_APP` to the original patched executable built with `KHMER_SHARED=0` and `HOST` to the clean third tree. Use the same pinned corpus and a fresh output directory.
+
+```sh
+export HOST GHOSTTY_ZIG BASE_APP REF_APP KTE_CORPUS
+KHMER_SHARED=1 make ghostty-prepare
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build
+export PATCHED_APP="$HOST/$exe" REPEATS=2
+make verify
+make -s bench-native
+python3 -B -m unittest discover -s integrations/ghostty
+make ghostty-smoke
+make ghostty-natural CAPTURES=bin/live/controls
+python3 integrations/ghostty/compare_pixels.py bin/live/controls/baseline bin/live/controls/off
+for target in rows ink; do
+    make ghostty-"$target" PATCHED_APP="$REF_APP" CAPTURES="bin/live/ref-$target"
+    make ghostty-"$target" CAPTURES="bin/live/shared-$target"
+    python3 integrations/ghostty/compare_pixels.py "bin/live/ref-$target/run0-" "bin/live/shared-$target/run0-"
+done
+make ghostty-interaction CAPTURES=bin/live/shared-interaction
+for size in 18 24 32; do
+    make ghostty-horizontal POINTS="$size" CAPTURES="bin/live/styles-$size"
+done
+```
+
+For diagnostic builds only, prepare two more disposable worktrees. Leave `STOCK` clean and run `KHMER_SHARED=1 make ghostty-prepare HOST="$PROBE"` on the second one. These test binaries instrument the render loop and replace the app's private selection pasteboard. Never distribute them.
+
+```sh
+for tree in "$STOCK" "$PROBE"; do
+    python3 integrations/ghostty/instrument.py "$tree"
+    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+done
+python3 -B integrations/ghostty/measure.py "$STOCK/$exe" "$PROBE/$exe" bin/live/frames
+```
+
+Rollback by launching the existing reference build or preparing a new clean tree with `KHMER_SHARED=0`. Unset `KHMER_POC` for stock rendering in either build. The candidate changes only row arithmetic and post-shaping placement. Cursor eligibility and pre-cache mapping still use the reference adapter. No native placement calls are added to cache hits.
+
+## Occupied right edge
+
+Use the [shared placement setup](#reproduce-shared-placement) at 3707caa or later. Both builds need `ink.patch`. The bar test now rejects the original overlap and the intermediate spacing regression. [See the side-by-side captures](evidence/occupied.html) and [measurements](../../benchmarks/results/occupied.md).
+
+```sh
+for size in 18 24 32; do
+    make ghostty-ink POINTS="$size" REPEATS=2 CAPTURES="bin/live/occupied-$size"
+done
+python3 -B -m unittest discover -s integrations/ghostty
+go test ./internal/placement -bench 'Placement/.*contained' -benchmem -count 5 -benchtime=200ms
+zig run -O ReleaseFast -lc bindings/zig/ink_bench.zig
+```
+
+Use fresh instrumented trees for the selection test. The revised fixture uses the first two rows for mixed text and the complete word, then draws the unpadded word followed by a bar on row three. After resizing it selects the last letter, the bar, both cells and the bar in reverse. The probe compares UTF-8 readback with the private selection pasteboard. Run the diagnostic on test content only.
+
+### Two-sided neighbours and repeated redraws
+
+Use the same app paths and corpus as above. At c08d117 the ink and neighbour fixtures explicitly remove window padding so every edge pixel enters the comparison. Use fresh capture directories.
+
+```sh
+for size in 18 24 32; do
+    make ghostty-neighbours POINTS="$size" REPEATS=2 CAPTURES="bin/live/fence-$size"
+    make ghostty-ink POINTS="$size" REPEATS=2 CAPTURES="bin/live/zero-$size"
+done
+python3 -B integrations/ghostty/corpus.py --auto --stock-neighbours --repeats 2 "$BASE_APP" "$PATCHED_APP" "$KTE_CORPUS" bin/live/fence-stock
+KHMER_FULL_MATRIX=1 python3 -B integrations/ghostty/corpus.py --borderless "$BASE_APP" "$PATCHED_APP" "$KTE_CORPUS" bin/live/legacy
+```
+
+Repeat the borderless command with the renderer.patch-only app and a new output path for legacy comparisons. Stock neighbour differences are diagnostic. The candidate requires unchanged bar cells on both sides of all independent samples and separately reports the two raw leading marks.
+
+For the historical three-mode benchmark set `KHMER_FULL_MATRIX=1` on the measure.py command. The default alternates stock and shared.
+
+For [five rotating trials](../../benchmarks/results/guard.md), start with fresh disposable STOCK and PROBE trees as above. Run the extra probe after instrument.py and before building each app.
+
+```sh
+for tree in "$STOCK" "$PROBE"; do
+    python3 integrations/ghostty/instrument.py "$tree"
+    python3 integrations/ghostty/redraw_probe.py "$tree"
+    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+done
+python3 -B integrations/ghostty/measure.py "$STOCK/$exe" "$PROBE/$exe" bin/live/review-redraw --redraw
+```
+
+### Repeated mapping and redraw budgets
+
+The shared CoreText build keeps the most recent Go mapping inline in each shaper.
+A translated run can reuse it only when every scalar, relative column and the
+exclusive end match. Shape and raster caches stay with Ghostty. The mapping
+does not contain fonts, styles, pixel geometry or glyphs. A different source
+map forces another Go call. The Zig reference still calls Go for each mapping.
+Rebuild the disposable probes after changing the binding.
+
+Use the instrumented builds above. On machines with separate Xcode and command
+line SDKs, select full Xcode only for the Ghostty builds and run the test helper
+under its matching system Swift SDK.
+
+```sh
+KHMER_RAW_SAMPLES=1 make bench-native
+python3 -B integrations/ghostty/corpus.py --auto --edits --repeats 2 \
+    "$BASE_APP" "$PATCHED_APP" "$KTE_CORPUS" bin/live/edits
+KHMER_APPROVED_IMAGES="$PWD/integrations/ghostty/evidence/m6-redraw-macos-2x-8pt-v1" \
+KHMER_FULL_MATRIX=1 KHMER_TRIALS=10 python3 -B integrations/ghostty/measure.py \
+    "$STOCK/$exe" "$PROBE/$exe" bin/live/matrix --redraw
+python3 -B integrations/ghostty/redraw_budget.py bin/live/matrix
+```
+
+The edit fixture compares a single write with separate writes for base, coeng
+and subscript, a same-width overwrite and a row scroll. This checks final
+pixels. It does not time those operations. The budget command requires an
+approved redraw report and ten complete trials. It compares paired trial p95s,
+excluding the first five frames in each workload. It checks the 2 ms redraw
+budget against disabled, flags ASCII increases above 5%, and verifies that
+the repeated fixtures actually map and place on cold frames and issue no warm
+calls. It does not certify the rest of M6.
+
+### Visual acceptance of performance runs
+
+Run either measure.py command above with Pillow available to the Python interpreter used by the fixture and the parent. Allow macOS window capture. The native window title and a separate nonactivating badge identify the rendering mode on borderless windows. The badge lives outside the captured window. Smoke uses its native title. Keep the desktop and display scale fixed.
+
+Each run saves one stable, window-only PNG per workload and mode after its timed loop. The standard suite captures the final selection after resize at 18 pt and ASCII, mixed, dense and occupied rows at 8 pt. The redraw suite captures the four 8 pt workloads in every trial. It clears the screen inside the first synchronized update of each workload. Earlier mixed and occupied captures retained stale right-edge characters from the previous workload. Treat earlier redraw numbers as historical diagnostics.
+
+1. Open `review.html` in the output folder. Click images for native size. Inspect every mode at the actual point size. Stock records the expected host behavior. Judge shared Khmer independently for missing or detached marks, clipping, line collisions, bar spacing and correct selection. A matching stock defect is insufficient evidence of shared correctness.
+2. Look at `visual.json` for missing references, changed pixels or grid errors. The harness requires nonempty rows and a clear right margin on 120 × 40 fixtures. Shared rows also require at least one of the two scanlines at every row boundary to be clear above a luminance threshold of 100. Stock can retain its known tight spacing. Transient window thumbnails trigger a retry and two stable captures are required. Missing or unstable captures abort the run. Capture checks cannot establish linguistic correctness.
+3. After human review, store the approved PNGs under their original names, such as `shared-mixed.png`, in a separate, versioned directory per suite, font and display configuration. Use the same reviewed images for every trial. Never auto-approve a run or replace a reference merely to pass.
+4. Set `KHMER_APPROVED_IMAGES` to that directory and rerun into a fresh folder. All expected decoded RGB pixels and dimensions must match. Unapproved or mismatched runs exit nonzero, retaining `timings.pending.json` for diagnosis. Only a passing run publishes `report.json`. Performance budgets and full diagnostic controls remain separate release requirements.
+
+### Isolate ASCII update and draw time
+
+Use clean pinned checkouts. The runtime control links the archive through
+a reference at startup with the stock renderer unchanged. The Metal control
+applies only the two shader files, including the vertex input layout. Both
+controls, stock and the full patch get the same diagnostic probes. The full
+app runs twice per trial with the
+feature disabled or enabled. Use the same Zig and Xcode versions as above.
+
+```sh
+root="$PWD/bin/live"
+for mode in stock runtime metal full; do
+    tree="$root/isolate-$mode"
+    git -C "$GHOSTTY_REPO" worktree add --detach "$tree" 3b9972e41e7644502d808d324c3ba61697d490cd
+    python3 -B integrations/ghostty/isolate.py "$tree" "$mode"
+    DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+done
+python3 -B integrations/ghostty/ascii_probe.py "$root" "$root/ascii-split"
+```
+
+The runner checks archive symbols with nm. It rotates five modes and reverses
+the order in the second set of five trials. Each fresh window replays the
+same 60 ASCII frames as the 120 × 40 redraw test. The phase boundary is
+between updateFrame and drawFrame(false). This includes CPU waits and
+submission overhead and excludes presentation. GPU execution time is
+unmeasured. Each frame records update, draw and total nanoseconds. The
+runner requires matching totals, zero mapping, placement and natural misses,
+the expected grid call count and stable final pixels within each grid type.
+It writes diagnostic data only. Use the full matrix with reviewed images for
+a release decision.
+
+Recompute the diagnostic table from a complete raw file with
+`python3 -B integrations/ghostty/ascii_probe.py --summary "$root/ascii-split/phases.pending.json"`.
+
+### Testing without taking focus
+
+Run `make test-headless` for routine work. It runs `make verify` and the
+Python harness tests with Pillow. Neither it nor `make bench-native` launches
+Ghostty. For actual Metal rendering, run `make ghostty-background` with
+dedicated apps in `bin/live/background`. It requires a logged-in macOS
+desktop and window capture permission. It never falls back to a regular app.
+
+To prepare both disposable apps from the pinned Ghostty tree, set
+`GHOSTTY_REPO` and `GHOSTTY_ZIG` as above and run once from the project root.
+
+```sh
+(
+    set -e
+    root="$PWD/bin/live/background"
+    mkdir -p "$root"
+    for mode in stock full; do
+        tree="$root/$mode"
+        git -C "$GHOSTTY_REPO" worktree add --detach "$tree" 3b9972e41e7644502d808d324c3ba61697d490cd
+        python3 -B integrations/ghostty/isolate.py "$tree" "$mode"
+        python3 -B integrations/ghostty/background.py "$tree"
+        DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+        ditto "$tree/macos/build/ReleaseLocal/Ghostty.app" "$tree/Ghostty.app"
+    done
+)
+make ghostty-background
+```
+
+The fixture app disables activation, ignores mouse events and draws below
+the desktop while covered. The helper skips activation and the floating
+badge, checks the foreground PID and captures only the test process at the
+expected window level. It checks all 12 grids against the [approved 8 pt redraw PNGs](evidence/m6-redraw-macos-2x-8pt-v1). Different
+fonts or display scales can change the pixels. Investigate differences before
+changing references. The printed output directory contains the individual PNGs.
+
+On 2026-12-23 the pinned host with the ab6c05b renderer and ASCII probes
+on macOS 27.2.1, M4 Pro, 2×, CoreText and Metal reproduced all 12 digests.
+This revises the assumption that these redraw checks need foreground focus.
+The occlusion override changes scheduling. Background runs produce no release
+timing report and confer no visual approval. Keep focus-sensitive interactions
+and the M6 comparison in a dedicated foreground session.
+
+During the approval check, the foreground PID guard caught the original
+shared fixture becoming frontmost before its first capture. The config
+handler could restore regular activation. Rebuild both disposable apps
+from fresh trees using the steps above. Version 2 declares LSBackgroundOnly,
+keeps activation prohibited on config reload and fails if the test app
+becomes active. The rerun matched all 12 approved images with both guards
+enabled. The runner rejects version 1 before launch.
+
+### Background allocation and cache diagnostics
+
+Use disposable, separate clones for these counters. Set `GHOSTTY_REPO` to a
+local repository containing the pinned revision and `GHOSTTY_ZIG` to the
+absolute Zig 0.17.1 path. Keep the Xcode override local to the build.
+
+```sh
+(
+    set -e
+    for mode in stock full; do
+        tree="$PWD/bin/live/dyn-$mode"
+        git clone --no-hardlinks "$GHOSTTY_REPO" "$tree"
+        git -C "$tree" checkout --detach 3b9972e41e7644502d808d324c3ba61697d490cd
+        python3 -B integrations/ghostty/dynamic_probe.py "$tree" "$mode"
+        DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make ghostty-build HOST="$tree"
+    done
+)
+make ghostty-dynamic
+```
+
+The command requires background-only builds with the dynamic probe. It checks
+the final pixels after scrolling, edits and unchanged callbacks against the
+initial grid in each mode. The helper captures only fixture windows. Keep
+the computer awake. See [the measurement notes](../../benchmarks/results/dynamic.md)
+for the counter boundaries and timing limitations. To recalculate the
+diagnostic summary without opening windows, run
+
+```sh
+python3 -B integrations/ghostty/dynamic_report.py benchmarks/results/dynamic.pending.json
+```
+
+### Interleaved ASCII scrolling
+
+Use the same two [background diagnostic builds](#background-allocation-and-cache-diagnostics)
+as the dynamic suite. Run `make ghostty-scroll` for both comparisons or use
+the individual commands below. The second comparison raises the two shorter control
+grids by 15 pixels per cell to match the shared grid on the pinned Mac.
+
+```sh
+python3 -B integrations/ghostty/scroll.py bin/live bin/live/scroll-paired
+python3 -B integrations/ghostty/scroll_report.py bin/live/scroll-paired
+python3 -B integrations/ghostty/scroll.py bin/live bin/live/scroll-height --match-height
+python3 -B integrations/ghostty/scroll_report.py bin/live/scroll-height
+```
+
+Use fresh output directories. Three background fixtures stay open at each
+width. Only one receives scroll writes at a time. The runner waits until all
+initial captures finish before starting the first burst and takes the final
+captures after all bursts. The reducer verifies the order using PTY write
+timestamps and compares decoded pixels against the dynamic ASCII controls.
+For the taller controls it verifies eight blank lines above and seven below
+each original row before comparing every original pixel.
+
+Pass a saved `scroll.pending.json` file directly to the reducer to recompute
+timing statistics offline. See [results and limitations](../../benchmarks/results/scroll.md).
